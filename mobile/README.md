@@ -39,6 +39,7 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 | `MAP_TILE_PROVIDER` | `OpenFreeMap (tiles.openfreemap.org)` | Name shown in the location disclosure; set it together with `MAP_STYLE_URL` if you change the map server |
 | `PRIVACY_POLICY_URL` | placeholder | Opened by the Privacy Policy links (must be `https://` in release) |
 | `MAP_STYLE_URL` | empty | Override of the MapLibre style URL. Empty = OpenFreeMap by theme (below) |
+| `MAP_START_CENTER` | `50.0,8.7` (Frankfurt) | `lat,lng` where the map opens until the phone's position is known, for example `19.076,72.8777` for Mumbai |
 
 A release build whose settings are missing or placeholders starts with a screen saying so instead of
 the app (`releaseConfigProblems` in `lib/core/config.dart`).

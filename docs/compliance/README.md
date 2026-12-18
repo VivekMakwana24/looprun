@@ -19,7 +19,7 @@ Everything here is a draft written from the code as of 2026-11-03 (verifier repo
 | `[OPERATOR_NAME_AND_ADDRESS]` | Legal name and postal address of whoever runs Looprun (also needed for the German Impressum) | privacy-policy |
 | `[CONTACT_EMAIL]` | Public contact and privacy request address | privacy-policy, listing, tester-guide |
 | `[POLICY_DATE]` | Date of the policy version | privacy-policy |
-| `[HOSTING_REGION]` | AWS region of the Lightsail instance (for example Frankfurt, eu-central-1) | privacy-policy |
+| `[HOSTING_REGION]` | AWS region of the Lightsail instance (for example Mumbai, ap-south-1) | privacy-policy |
 | `[MAP_TILE_PROVIDER]` | Map tile / style provider (name and host). App default: `OpenFreeMap (tiles.openfreemap.org)`; override with `MAP_TILE_PROVIDER` together with `MAP_STYLE_URL` | privacy-policy, location-disclosure, data-safety-answers |
 | `[PRIVACY_POLICY_URL]` | Public URL of the hosted privacy policy | tester-guide, location-disclosure, Play Console |
 | `[TERMS_URL]` | **Operator to-do.** Public URL of the Terms with the community rules (no harassment, hate, sexual content, personal data in names or comments); the UGC declaration points to it | privacy-policy, data-safety-answers |

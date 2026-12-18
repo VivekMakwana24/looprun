@@ -9,6 +9,8 @@ name: Release Android (signed AAB)
 #   optional:  MAP_STYLE_URL (override of the map style) and MAP_TILE_PROVIDER (name shown in the location
 #              disclosure). When both are empty the app uses OpenFreeMap and its built-in default provider
 #              name; set them together if you override the style.
+#              MAP_START_CENTER ("lat,lng" where the map opens before the phone's position is known;
+#              default Frankfurt).
 # The job fails, with a message, if a required one is empty or still looks like a [PLACEHOLDER] / CHANGE_ME. Third-party actions are pinned by commit SHA (tag in the comment);
 # the signing secrets are only visible to the two steps that need them, never to third-party actions.
 on:
@@ -28,6 +30,7 @@ jobs:
       GOOGLE_SERVER_CLIENT_ID: ${{ vars.GOOGLE_SERVER_CLIENT_ID }}
       MAP_STYLE_URL: ${{ vars.MAP_STYLE_URL }}
       MAP_TILE_PROVIDER: ${{ vars.MAP_TILE_PROVIDER }}
+      MAP_START_CENTER: ${{ vars.MAP_START_CENTER }}
       PRIVACY_POLICY_URL: ${{ vars.PRIVACY_POLICY_URL }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -129,6 +132,7 @@ jobs:
           extra=()
           if [ -n "$MAP_STYLE_URL" ]; then extra+=(--dart-define=MAP_STYLE_URL="$MAP_STYLE_URL"); fi
           if [ -n "$MAP_TILE_PROVIDER" ]; then extra+=(--dart-define=MAP_TILE_PROVIDER="$MAP_TILE_PROVIDER"); fi
+          if [ -n "$MAP_START_CENTER" ]; then extra+=(--dart-define=MAP_START_CENTER="$MAP_START_CENTER"); fi
           flutter build appbundle --release \
             --dart-define=API_BASE_URL="$API_BASE_URL" \
             --dart-define=GOOGLE_SERVER_CLIENT_ID="$GOOGLE_SERVER_CLIENT_ID" \

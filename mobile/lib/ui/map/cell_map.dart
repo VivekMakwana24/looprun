@@ -49,7 +49,11 @@ class _CellMapState extends ConsumerState<CellMap> {
   bool _useFallback = false;
 
   /// Where the camera was, so a theme change (which rebuilds the map view) keeps the place.
-  CameraPosition _camera = const CameraPosition(target: LatLng(50.0, 8.7), zoom: 13);
+  CameraPosition _camera = CameraPosition(
+    target: LatLng(_start.lat, _start.lng),
+    zoom: 13,
+  );
+  static final _start = parseMapStartCenter(AppConfig.mapStartCenter);
 
   /// The phone's position, read once when the map opens and on "centre on me" (never tracked).
   double? _meLat;

@@ -7,6 +7,20 @@ import 'package:looprun/core/theme.dart';
 import 'package:looprun/data/services/google_auth_service.dart';
 
 void main() {
+  group('parseMapStartCenter', () {
+    test('reads "lat,lng"', () {
+      final p = parseMapStartCenter('19.076, 72.8777');
+      expect(p.lat, 19.076);
+      expect(p.lng, 72.8777);
+    });
+    test('falls back to the default for bad or out-of-range input', () {
+      for (final raw in ['', 'mumbai', '19.0', '1,2,3', '91,0', '0,181']) {
+        final p = parseMapStartCenter(raw);
+        expect((p.lat, p.lng), (50.0, 8.7), reason: raw);
+      }
+    });
+  });
+
   group('releaseConfigProblems (review F19)', () {
     List<String> check({
       String api = 'https://api.looprun.app',

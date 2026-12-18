@@ -30,8 +30,28 @@ class AppConfig {
   /// theme (see networkStyleFor in ui/map/cell_geojson.dart).
   static const String mapStyleUrl = String.fromEnvironment('MAP_STYLE_URL', defaultValue: '');
 
+  /// Where the map opens before the phone's position is known, as "lat,lng". The map moves to the phone's
+  /// position as soon as it has one, so this only shows when location is off or slow.
+  static const String mapStartCenter =
+      String.fromEnvironment('MAP_START_CENTER', defaultValue: defaultMapStartCenter);
+  static const String defaultMapStartCenter = '50.0,8.7';
+
   static const String tileProviderPlaceholder = '[MAP_TILE_PROVIDER]';
   static const String privacyPolicyPlaceholder = '[PRIVACY_POLICY_URL]';
+}
+
+/// [raw] ("lat,lng", see [AppConfig.mapStartCenter]) as a point; the Frankfurt default when it is not two
+/// valid coordinates.
+({double lat, double lng}) parseMapStartCenter(String raw) {
+  final parts = raw.split(',');
+  if (parts.length == 2) {
+    final lat = double.tryParse(parts[0].trim());
+    final lng = double.tryParse(parts[1].trim());
+    if (lat != null && lng != null && lat.abs() <= 90 && lng.abs() <= 180) {
+      return (lat: lat, lng: lng);
+    }
+  }
+  return (lat: 50.0, lng: 8.7);
 }
 
 /// What is wrong with a configuration for a release build; empty when it may ship (review F19).
