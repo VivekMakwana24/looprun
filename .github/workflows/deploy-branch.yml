@@ -1,0 +1,91 @@
+name: Deploy work branch (test server)
+
+# Deploys the commit named in deploy/DEPLOY_REQUEST to the Lightsail test server, before main has a release.
+# Runs only when that file changes on this branch. Refuses unless the commit is on this branch and its CI run
+# succeeded. Reaches the server with a short-lived SSH certificate from Lightsail (GetInstanceAccessDetails),
+# through the GitHub OIDC role LoopRunGitHubDeploy (Lightsail-only, environment `aws`); no stored SSH keys.
+on:
+  push:
+    branches:
+      - claude/project-thread-evfiv3
+    paths:
+      - deploy/DEPLOY_REQUEST
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  actions: read
+  id-token: write
+
+env:
+  AWS_REGION: ap-south-1
+  INSTANCE: looprun-prod
+  ROLE_ARN: arn:aws:iam::927725692945:role/LoopRunGitHubDeploy
+  BASE_URL: https://13-205-121-177.sslip.io
+
+jobs:
+  deploy:
+    name: Deploy requested commit
+    runs-on: ubuntu-latest
+    environment: aws
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          fetch-depth: 0
+      - name: Read and check the requested commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha=$(grep -Eo '^[0-9a-f]{40}$' deploy/DEPLOY_REQUEST | head -1)
+          if [ -z "$sha" ]; then echo "::error::deploy/DEPLOY_REQUEST must hold a full commit SHA"; exit 1; fi
+          if ! git merge-base --is-ancestor "$sha" "$GITHUB_SHA"; then
+            echo "::error::$sha is not on this branch"; exit 1
+          fi
+          n=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$sha" \
+                --status success --json databaseId --jq 'length')
+          if [ "${n:-0}" -lt 1 ]; then echo "::error::No successful CI run for $sha"; exit 1; fi
+          echo "DEPLOY_SHA=$sha" >> "$GITHUB_ENV"
+          echo "Deploying $sha (CI passed)"
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+          role-duration-seconds: 3600
+      - name: Get a short-lived SSH certificate from Lightsail
+        run: |
+          install -m 700 -d ~/.ssh
+          aws lightsail get-instance-access-details --instance-name "$INSTANCE" --protocol ssh --output json > /tmp/access.json
+          jq -r '.accessDetails.privateKey' /tmp/access.json > ~/.ssh/deploy_key
+          jq -r '.accessDetails.certKey' /tmp/access.json > ~/.ssh/deploy_key-cert.pub
+          chmod 600 ~/.ssh/deploy_key
+          ip=$(jq -r '.accessDetails.ipAddress' /tmp/access.json)
+          user=$(jq -r '.accessDetails.username' /tmp/access.json)
+          jq -r --arg ip "$ip" '.accessDetails.hostKeys[] | "\($ip) \(.algorithm) \(.publicKey)"' /tmp/access.json > ~/.ssh/known_hosts
+          rm -f /tmp/access.json
+          echo "SSH_TARGET=$user@$ip" >> "$GITHUB_ENV"
+      - name: Update checkout and restart stack
+        run: |
+          ssh -i ~/.ssh/deploy_key -o CertificateFile=~/.ssh/deploy_key-cert.pub -o IdentitiesOnly=yes \
+            -o BatchMode=yes -o StrictHostKeyChecking=yes -o ServerAliveInterval=30 "$SSH_TARGET" \
+            bash -s -- "$DEPLOY_SHA" "$GITHUB_REF_NAME" <<'REMOTE'
+          set -euo pipefail
+          cd /opt/looprun
+          echo "Was running: $(sudo git rev-parse HEAD)"
+          sudo git fetch origin "$2"
+          sudo git checkout --detach "$1"
+          echo "Now at: $(sudo git rev-parse HEAD)"
+          sudo docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
+          sudo docker compose -f docker-compose.prod.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true
+          sudo docker compose -f docker-compose.prod.yml ps
+          sudo docker image prune -f
+          free -m
+          REMOTE
+      - name: Health and smoke checks
+        run: |
+          curl -fsS --retry 24 --retry-delay 5 --retry-all-errors --max-time 10 "$BASE_URL/healthz"
+          echo
+          python3 deploy/smoke.py "$BASE_URL" --site
