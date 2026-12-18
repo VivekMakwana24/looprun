@@ -50,6 +50,12 @@ jobs:
           if [ "${n:-0}" -lt 1 ]; then echo "::error::No successful CI run for $sha"; exit 1; fi
           echo "DEPLOY_SHA=$sha" >> "$GITHUB_ENV"
           echo "Deploying $sha (CI passed)"
+      - name: Show the OIDC claims AWS will see (no token printed)
+        run: |
+          tok=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
+            "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          echo "$tok" | cut -d. -f2 | tr '_-' '/+' | { b=$(cat); while [ $(( ${#b} % 4 )) -ne 0 ]; do b="$b="; done; echo "$b"; } \
+            | base64 -d | jq '{sub, aud, iss, repository, environment, ref}'
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ env.ROLE_ARN }}
