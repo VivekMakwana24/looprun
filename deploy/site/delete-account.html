@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delete your LoopRun account</title>
+<link rel="stylesheet" href="/assets/site.css">
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="/assets/delete-account.js" defer></script>
+</head>
+<body>
+<main>
+<header class="site">
+  <a class="brand" href="/delete-account">LOOPRUN</a>
+  <nav><a href="/legal/privacy">Privacy</a><a href="/legal/terms">Terms</a><a href="/delete-account">Delete account</a></nav>
+</header>
+
+<h1>Delete your LoopRun account</h1>
+<p>This removes your LoopRun account and the data that goes with it, for good.</p>
+
+<h2>The quickest way: in the app</h2>
+<p>Open LoopRun, go to <em>Profile</em> and tap <em>Delete account</em>.</p>
+
+<h2>Without the app</h2>
+<p>Sign in below with the Google account you use for LoopRun, then confirm. We ask you to sign in because we do not store email addresses, and so that nobody can delete someone else's account.</p>
+
+<div class="card">
+  <!-- The web OAuth client of the LoopRun Google Cloud project (the same one the app sends ID tokens for). -->
+  <div id="signin" data-client-id="623419287179-qsuu1f445he87kb6bomk1lp40fnmadk9.apps.googleusercontent.com"></div>
+  <noscript><p class="error">This page needs JavaScript to sign you in with Google.</p></noscript>
+
+  <div id="confirm" class="hidden">
+    <p>Signed in to LoopRun as <strong id="who"></strong>.</p>
+    <p>Deleting removes your account, runs, GPS points, home zones, follows, kudos, comments, notifications, blocks and the reports you filed. Cells you owned pass to other players without your name. This cannot be undone.</p>
+    <p><label><input type="checkbox" id="sure"> I understand that this deletes my LoopRun account for good.</label></p>
+    <button class="danger" id="delete" disabled>Delete my account</button>
+    <button class="plain" id="cancel">Cancel</button>
+  </div>
+
+  <p class="status" id="status" role="status" aria-live="polite"></p>
+</div>
+
+<h2>What is deleted, and when</h2>
+<p>Everything listed above is removed straight away. If the deletion is interrupted, our server finishes it automatically within a few hours. Server backups are overwritten within 14 days. Reports that other players filed about you are kept until they expire after 180 days. Details are in our <a href="/legal/privacy">privacy policy</a>.</p>
+<p>Signing in here with a Google account that has never used LoopRun creates an empty account for a moment; deleting it then removes it again.</p>
+
+<h2>Need help?</h2>
+<p>Write to <span class="ph">[CONTACT_EMAIL]</span>. If you can no longer sign in with that Google account, tell us; we cannot delete an account we cannot confirm is yours, but we will explain what we can do.</p>
+
+<footer>LoopRun · <a href="/legal/privacy">Privacy</a> · <a href="/legal/terms">Terms</a></footer>
+</main>
+</body>
+</html>

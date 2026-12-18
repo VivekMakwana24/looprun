@@ -73,6 +73,10 @@ Containers use `restart: unless-stopped`, so they come back after a reboot as lo
 - Held runs (hard flags and `implausible_loop`) have no cells and no power until reviewed. There is no review tool; review is manual in MongoDB.
 - Backups taken before an expiry or deletion still contain that data for up to 14 days (`deploy/backup.sh`).
 
+Account deletion runs in the request; if it is cut off the account keeps `deleting: true` (sign-in is refused) and the
+Celery beat task `looprun.sweep_stuck_deletions` finishes it after `LOOPRUN_STUCK_DELETION_SECONDS` (default 3600) on a
+`LOOPRUN_DELETION_SWEEP_INTERVAL_SECONDS` (default 900) schedule.
+
 ## 4b. Reverse proxy and logs
 
 `deploy/Caddyfile` limits request bodies to 8 MiB (matching the server's own cap) and writes access logs through a filter that replaces the `token` query parameter and the `Authorization` header with `REDACTED`, so WebSocket `?token=` values and bearer tokens do not reach disk. Validated with `caddy validate` and a local request test (Caddy 2.8.4); not tested behind the real proxy chain. The preferred WebSocket auth is the first message `{"type":"auth","token":...}`, which never appears in a URL.
@@ -89,6 +93,13 @@ docker compose exec api python -m app.moderation dismiss <report_id>
 `moderation_log` (OS user, action, target, report ids; deleted after `LOOPRUN_MODERATION_LOG_RETENTION_DAYS`).
 Set `LOOPRUN_ADMIN_ENABLED=false` to make the CLI refuse (exit 2). After upgrading an existing database run once:
 `docker compose exec api python -m app.backfill_social`.
+
+## 4d. Smoke test and hosted pages
+
+`python3 deploy/smoke.py https://<host>` checks a live server without an account (add `--site` for the legal and deletion
+pages). `--dev-login` runs the whole flow (sign-in, run upload, claim, feed, leaderboard, delete) and needs
+`LOOPRUN_DEV_AUTH=1`, so use it only against a local or CI stack. The GitHub workflow "Live server check" runs the public checks
+from GitHub. Caddy serves `deploy/site/` at `/legal/*`, `/assets/*` and `/delete-account`; everything else goes to the API.
 
 ## 5. Backups
 

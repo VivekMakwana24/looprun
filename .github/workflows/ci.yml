@@ -83,9 +83,16 @@ jobs:
           fi
 
   flutter:
-    name: Flutter (analyze, test, debug APK)
+    name: Flutter (analyze, test, test APKs)
     runs-on: ubuntu-latest
+    env:
+      TEST_API_BASE_URL: ${{ vars.TEST_API_BASE_URL || 'https://13-205-121-177.sslip.io' }}
+      TEST_PRIVACY_POLICY_URL: ${{ vars.TEST_PRIVACY_POLICY_URL || 'https://13-205-121-177.sslip.io/legal/privacy' }}
+      TEST_MAP_START_CENTER: ${{ vars.TEST_MAP_START_CENTER || '19.0760,72.8777' }}
     steps:
+      - name: Build settings for the test APKs
+        run: |
+          echo "TEST_DEFINES=--dart-define=API_BASE_URL=$TEST_API_BASE_URL --dart-define=PRIVACY_POLICY_URL=$TEST_PRIVACY_POLICY_URL --dart-define=MAP_START_CENTER=$TEST_MAP_START_CENTER --dart-define=DEV_AUTH=false" >> "$GITHUB_ENV"
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4.9.1
         with:
@@ -111,21 +118,41 @@ jobs:
       - name: Test
         working-directory: mobile
         run: flutter test
-      - name: Build debug APK
+      # Both APKs talk to the live test server and are signed with the shared TEST key (mobile/tool/testkey),
+      # whose SHA-1 is on the Google OAuth Android client, so Google sign-in works on a real phone.
+      # Repository variables (Settings > Secrets and variables > Actions > Variables) override the defaults.
+      - name: Build debug APK (live test server)
         working-directory: mobile
-        run: flutter build apk --debug
+        run: flutter build apk --debug $TEST_DEFINES
       - name: Fail if the merged manifest requests ACCESS_BACKGROUND_LOCATION (F11)
         working-directory: mobile
         run: bash tool/check_manifest.sh
+      - name: Build test APK (release mode, live test server, test key)
+        working-directory: mobile
+        run: |
+          flutter build apk --release $TEST_DEFINES
+          cp build/app/outputs/flutter-apk/app-release.apk build/looprun-test.apk
+          cp build/app/outputs/flutter-apk/app-debug.apk build/looprun-test-debug.apk
+          echo "Test APK talks to $TEST_API_BASE_URL" >> "$GITHUB_STEP_SUMMARY"
+          APKSIGNER="$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | sort -V | tail -1)"
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs build/looprun-test.apk | grep -i 'SHA-1' | tee -a "$GITHUB_STEP_SUMMARY"
+          fi
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: looprun-debug-apk
-          path: mobile/build/app/outputs/flutter-apk/app-debug.apk
+          name: looprun-test-apk
+          path: mobile/build/looprun-test.apk
+          if-no-files-found: error
+          retention-days: 30
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: looprun-test-debug-apk
+          path: mobile/build/looprun-test-debug.apk
           if-no-files-found: error
           retention-days: 14
 
   docker:
-    name: Docker build (server image)
+    name: Docker build (server image) and end-to-end flow
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -137,3 +164,14 @@ jobs:
           printf 'MONGO_PASSWORD=ci\nLOOPRUN_DOMAIN=ci.example.com\nLOOPRUN_JWT_SECRET=ci-not-a-secret\nLOOPRUN_GOOGLE_CLIENT_ID=ci.apps.googleusercontent.com\n' | sudo tee /opt/looprun/.env >/dev/null
           docker compose -f docker-compose.yml config --quiet
           docker compose -f docker-compose.prod.yml --env-file /opt/looprun/.env config --quiet
+      - name: End-to-end game flow on the dev stack (sign in, run a loop in Mumbai, map, feed, delete)
+        run: |
+          docker compose -f docker-compose.yml up -d --build
+          for i in $(seq 1 60); do
+            curl -fsS http://127.0.0.1:8000/healthz >/dev/null 2>&1 && break
+            sleep 2
+          done
+          python3 deploy/smoke.py http://127.0.0.1:8000 --dev-login --at 19.0760,72.8777
+      - name: Server logs (on failure)
+        if: failure()
+        run: docker compose -f docker-compose.yml logs --tail=200

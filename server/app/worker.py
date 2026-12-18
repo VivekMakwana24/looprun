@@ -41,7 +41,11 @@ def configure_celery(settings: Settings) -> None:
         broker_connection_retry_on_startup=True,
         # run `celery -A app.worker:celery_app beat` (or worker -B) for the sweeper; see server/NOTES.md
         beat_schedule={
-            "sweep-stuck-runs": {"task": "looprun.sweep_stuck_runs", "schedule": settings.sweep_interval_seconds}
+            "sweep-stuck-runs": {"task": "looprun.sweep_stuck_runs", "schedule": settings.sweep_interval_seconds},
+            "sweep-stuck-deletions": {
+                "task": "looprun.sweep_stuck_deletions",
+                "schedule": settings.deletion_sweep_interval_seconds,
+            },
         },
     )
 
@@ -109,3 +113,21 @@ def sweep_stuck_runs_task() -> int:
     """Periodic (celery beat): re-enqueue runs stuck in `processing` for more than settings.stuck_run_seconds."""
     setup_logging(_current_settings().log_level)
     return run_sync(_sweep())
+
+
+async def _sweep_deletions() -> int:
+    from .processing import sweep_stuck_deletions  # noqa: PLC0415
+
+    res = make_resources(_current_settings())
+    try:
+        return await sweep_stuck_deletions(res)
+    finally:
+        await res.close()
+
+
+@celery_app.task(name="looprun.sweep_stuck_deletions")
+def sweep_stuck_deletions_task() -> int:
+    """Periodic (celery beat): finish account deletions left in `deleting` for more than
+    settings.stuck_deletion_seconds (the privacy policy promises deletion even if the app is gone)."""
+    setup_logging(_current_settings().log_level)
+    return run_sync(_sweep_deletions())

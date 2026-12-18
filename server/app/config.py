@@ -43,6 +43,10 @@ class Settings(BaseSettings):
     # the sweeper (celery beat, every sweep_interval_seconds) re-enqueues runs `processing` for longer than this
     stuck_run_seconds: float = Field(300.0, ge=0)
     sweep_interval_seconds: float = Field(60.0, gt=0)
+    # the deletion sweeper (celery beat, every deletion_sweep_interval_seconds) finishes accounts left in `deleting`
+    # for longer than this: DELETE /me was interrupted and the owner never repeated it
+    stuck_deletion_seconds: float = Field(3600.0, ge=0)
+    deletion_sweep_interval_seconds: float = Field(900.0, gt=0)
 
     # --- map / privacy ---
     # Delayed publishing: a change of cell owner becomes visible to other people (GET /cells and the

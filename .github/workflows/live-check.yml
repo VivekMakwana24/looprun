@@ -1,0 +1,34 @@
+name: Live server check
+
+# Read-only checks against the live test server (changes nothing there): health, auth refusals, Google sign-in
+# configured, and with "site" ticked the privacy, terms and account-deletion pages.
+#   Actions > Live server check > Run workflow
+# The server address comes from the repository variable TEST_API_BASE_URL, default the Mumbai test server.
+on:
+  workflow_dispatch:
+    inputs:
+      site:
+        description: "Also check the legal and account-deletion pages"
+        type: boolean
+        default: false
+  push:
+    branches: ["claude/**"]
+    paths: ["deploy/smoke.py", ".github/workflows/live-check.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    env:
+      BASE: ${{ vars.TEST_API_BASE_URL || 'https://13-205-121-177.sslip.io' }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - name: Smoke test
+        run: |
+          if [ "${{ inputs.site }}" = "true" ]; then
+            python3 deploy/smoke.py "$BASE" --site
+          else
+            python3 deploy/smoke.py "$BASE"
+          fi

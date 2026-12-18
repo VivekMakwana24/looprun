@@ -41,6 +41,14 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 | `MAP_STYLE_URL` | empty | Override of the MapLibre style URL. Empty = OpenFreeMap by theme (below) |
 | `MAP_START_CENTER` | `50.0,8.7` (Frankfurt) | `lat,lng` where the map opens until the phone's position is known, for example `19.076,72.8777` for Mumbai |
 
+### Test builds from CI
+
+The CI `flutter` job builds two APKs pointed at the live server (`TEST_API_BASE_URL`, `TEST_PRIVACY_POLICY_URL`, `TEST_MAP_START_CENTER`
+repository variables override the defaults) and uploads them as the artifacts `looprun-test-apk` (release, 30 days) and
+`looprun-test-debug-apk` (14 days). Both are signed with the public test key in `tool/testkey/` (see its README for the SHA-1 to
+register as the Android OAuth client), so Google sign-in works once that client exists. `tool/patch_android.sh` wires the key into
+debug builds; real releases (`release-android.yml`) still use the secret upload key.
+
 A release build whose settings are missing or placeholders starts with a screen saying so instead of
 the app (`releaseConfigProblems` in `lib/core/config.dart`).
 

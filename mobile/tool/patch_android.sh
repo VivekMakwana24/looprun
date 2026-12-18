@@ -29,3 +29,36 @@ cat > "$DEBUG_MANIFEST" <<'XML'
 </manifest>
 XML
 echo "patch_android: wrote debug manifest with usesCleartextTraffic ($DEBUG_MANIFEST)"
+
+# Debug builds (and the unpatched release build type, which the template signs with the debug config) sign with
+# the shared TEST key in tool/testkey/, so every machine and CI produce the same certificate and Google sign-in
+# needs only one SHA-1 on the OAuth Android client. Store releases are re-pointed at the real key by
+# tool/patch_signing.sh (release-android.yml). See tool/testkey/README.md.
+TEST_MARK="looprun-test-signing"
+if grep -q "$TEST_MARK" "$GRADLE"; then
+  echo "patch_android: test signing already set"
+else
+  if [ "$(grep -c -E '^    buildTypes \{' "$GRADLE")" -ne 1 ]; then
+    echo "patch_android: expected exactly one 'buildTypes {' in $GRADLE; the Flutter template changed. Update this script." >&2
+    exit 1
+  fi
+  TMP_GRADLE="$(mktemp)"
+  awk -v mark="$TEST_MARK" '
+    /^    buildTypes \{/ {
+      print "    // " mark ": debug builds use the shared test key (added by mobile/tool/patch_android.sh)"
+      print "    signingConfigs {"
+      print "        getByName(\"debug\") {"
+      print "            storeFile = file(\"../../tool/testkey/looprun-test.p12\")"
+      print "            storePassword = \"looprun-test\""
+      print "            keyAlias = \"looprun-test\""
+      print "            keyPassword = \"looprun-test\""
+      print "        }"
+      print "    }"
+      print ""
+    }
+    { print }
+  ' "$GRADLE" > "$TMP_GRADLE"
+  cat "$TMP_GRADLE" > "$GRADLE"
+  rm -f "$TMP_GRADLE"
+  echo "patch_android: debug signing uses tool/testkey/looprun-test.p12"
+fi

@@ -340,7 +340,9 @@ async def delete_account(res: Resources, user_id: str) -> None:
     Any failure leaves the user in `deleting`; the token still works for DELETE /me, so calling it again finishes.
     """
     db, s = res.db, res.settings
-    await db.users.update_one({"_id": user_id}, {"$set": {"deleting": True}})
+    # deleting_since keeps the FIRST attempt's time ($min), so the deletion sweeper can find accounts whose
+    # owner never repeated an interrupted DELETE /me (app uninstalled, phone lost).
+    await db.users.update_one({"_id": user_id}, {"$set": {"deleting": True}, "$min": {"deleting_since": res.clock()}})
     await publish_user_deleted(res.redis, user_id)  # open WebSockets of this user close now
     changes: list[dict] = []
     ukey = user_key(user_id)
@@ -476,6 +478,30 @@ async def sweep_stuck_runs(res: Resources, enqueue: Callable[[str], None], older
     if n:
         log.warning("stuck_runs_requeued", extra={"count": n})
     return n
+
+
+async def sweep_stuck_deletions(res: Resources, older_than_s: float | None = None) -> int:
+    """Finish account deletions that were interrupted (DELETE /me answered 503) and never repeated: accounts in
+    `deleting` for longer than `older_than_s` (default stuck_deletion_seconds). delete_account is resumable, so
+    this is the same call the app would have repeated. One failing account does not stop the others; the next
+    sweep tries it again. Returns how many accounts were finished."""
+    s = res.settings
+    cutoff = res.clock() - int((s.stuck_deletion_seconds if older_than_s is None else older_than_s) * 1000)
+    q = {
+        "deleting": True,
+        "$or": [{"deleting_since": {"$lt": cutoff}}, {"deleting_since": {"$exists": False}}],
+    }
+    ids = [u["_id"] async for u in res.db.users.find(q, {"_id": 1}).limit(50)]
+    done = 0
+    for user_id in ids:
+        try:
+            await delete_account(res, user_id)
+            done += 1
+        except Exception:  # noqa: BLE001 - lock contention or a database hiccup: the next sweep retries
+            log.warning("sweep_delete_failed", extra={"user_id": user_id}, exc_info=True)
+    if done:
+        log.warning("stuck_deletions_finished", extra={"count": done})
+    return done
 
 
 async def _reassign_cells(res: Resources, user_id: str, check: Callable[[], None]) -> list[dict]:
