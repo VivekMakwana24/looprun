@@ -55,7 +55,7 @@ jobs:
           tok=$(curl -fsS -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" \
             "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
           echo "$tok" | cut -d. -f2 | tr '_-' '/+' | { b=$(cat); while [ $(( ${#b} % 4 )) -ne 0 ]; do b="$b="; done; echo "$b"; } \
-            | base64 -d | jq '{sub, aud, iss, repository, environment, ref}'
+            | base64 -d | jq -r '"::notice::OIDC sub=\(.sub) aud=\(.aud) repo=\(.repository) env=\(.environment)"'
       - uses: aws-actions/configure-aws-credentials@v4
         with:
           role-to-assume: ${{ env.ROLE_ARN }}
