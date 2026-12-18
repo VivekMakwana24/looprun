@@ -59,6 +59,18 @@ else
   swapon /swapfile
   grep -q '^/swapfile ' /etc/fstab || echo '/swapfile none swap sw 0 0' >> /etc/fstab
 fi
+# Use swap only under pressure (default 60 swaps too eagerly for a database host).
+echo 'vm.swappiness=10' > /etc/sysctl.d/99-looprun.conf
+sysctl -q -p /etc/sysctl.d/99-looprun.conf || true
+
+# Small instance (under ~1.5 GB RAM, e.g. the 1 GB Lightsail plan): tighter memory settings for .env.
+MEM_MB="$(awk '/MemTotal/ {print int($2/1024)}' /proc/meminfo)"
+if [ "$MEM_MB" -lt 1536 ]; then
+  SMALL_HOST=1
+  log "Small instance (${MEM_MB} MB RAM): .env gets 1 GB memory settings"
+else
+  SMALL_HOST=0
+fi
 
 # ---- 3. Repository checkout ----
 if [ -d "$APP_DIR/.git" ]; then
@@ -100,6 +112,15 @@ LOOPRUN_GOOGLE_CLIENT_ID=CHANGE_ME.apps.googleusercontent.com
 LOOPRUN_JWT_SECRET=${JWT_SECRET}
 # Do NOT set LOOPRUN_DEV_AUTH in production.
 ENVEOF
+  if [ "$SMALL_HOST" = 1 ]; then
+    cat >> "$ENV_FILE" <<'ENVEOF'
+
+# ---- Memory settings for a 1 GB instance (see docker-compose.prod.yml) ----
+MONGO_CACHE_GB=0.25
+REDIS_MAXMEMORY=96mb
+CELERY_CONCURRENCY=1
+ENVEOF
+  fi
   umask 022
   chown "$DEPLOY_USER":"$DEPLOY_USER" "$ENV_FILE"
   chmod 600 "$ENV_FILE"

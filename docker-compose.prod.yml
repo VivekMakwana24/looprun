@@ -5,6 +5,14 @@
 # There is NO dev auth here: LOOPRUN_DEV_AUTH is deliberately not set.
 name: looprun
 
+# Memory knobs, set in /opt/looprun/.env (setup-lightsail.sh writes small-host values on a 1 GB instance):
+#   MONGO_CACHE_GB     WiredTiger cache (default 0.25; Mongo's own default on 1-2 GB hosts is about the same)
+#   REDIS_MAXMEMORY    Redis memory ceiling (default 256mb; 96mb on 1 GB)
+#   CELERY_CONCURRENCY worker processes (default 2; 1 on 1 GB)
+x-logging: &logging
+  driver: json-file
+  options: {max-size: "10m", max-file: "3"}
+
 x-server: &server
   build:
     context: .
@@ -17,6 +25,7 @@ x-server: &server
     LOOPRUN_GOOGLE_CLIENT_ID: ${LOOPRUN_GOOGLE_CLIENT_ID:?set LOOPRUN_GOOGLE_CLIENT_ID in /opt/looprun/.env}
     LOOPRUN_DEV_AUTH: "0"
   restart: unless-stopped
+  logging: *logging
   depends_on:
     redis: {condition: service_healthy}
     mongo: {condition: service_healthy}
@@ -29,7 +38,7 @@ services:
 
   worker:
     <<: *server
-    command: ["celery", "-A", "app.worker:celery_app", "worker", "-B", "-s", "/tmp/celerybeat-schedule", "--loglevel=info", "--concurrency=2"]
+    command: ["celery", "-A", "app.worker:celery_app", "worker", "-B", "-s", "/tmp/celerybeat-schedule", "--loglevel=info", "--concurrency=${CELERY_CONCURRENCY:-2}", "--max-tasks-per-child=500"]
     # Exactly one worker container runs the embedded beat (-B); /tmp is writable for uid 10001
     # (the working directory /app is root-owned). Do not scale this service above 1.
     healthcheck:
@@ -41,7 +50,8 @@ services:
 
   redis:
     image: redis:7-alpine
-    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "256mb", "--maxmemory-policy", "noeviction"]
+    logging: *logging
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "${REDIS_MAXMEMORY:-256mb}", "--maxmemory-policy", "noeviction"]
     restart: unless-stopped
     volumes:
       - redis-data:/data
@@ -54,6 +64,9 @@ services:
 
   mongo:
     image: mongo:7
+    # Cap the WiredTiger cache so Mongo leaves room for Redis, the API and the worker on a small host.
+    command: ["--wiredTigerCacheSizeGB", "${MONGO_CACHE_GB:-0.25}"]
+    logging: *logging
     restart: unless-stopped
     environment:
       MONGO_INITDB_ROOT_USERNAME: looprun
@@ -70,6 +83,7 @@ services:
 
   caddy:
     image: caddy:2-alpine
+    logging: *logging
     restart: unless-stopped
     environment:
       LOOPRUN_DOMAIN: ${LOOPRUN_DOMAIN:?set LOOPRUN_DOMAIN in /opt/looprun/.env}
@@ -81,7 +95,7 @@ services:
       - caddy-data:/data
       - caddy-config:/config
     depends_on:
-      - api
+      api: {condition: service_healthy}
     networks: [internal]
 
 networks:

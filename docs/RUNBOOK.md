@@ -6,7 +6,7 @@ Status of this document: written without access to a running host or Docker daem
 
 ## 1. First-time host setup
 
-1. Create an Ubuntu 22.04/24.04 Lightsail instance (2 GB RAM or more recommended; the swap file helps image builds on smaller ones).
+1. Create an Ubuntu 22.04/24.04 Lightsail instance (2 GB RAM recommended; 1 GB works: setup-lightsail.sh then writes smaller memory settings into .env, and the swap file covers image builds).
 2. Lightsail console: attach a **static IP**, point a DNS A record (for example `api.example.com`) at it.
 3. Lightsail firewall: allow TCP 22 (restrict to your IP if you can), 80, 443. Do not open 27017 or 6379.
 4. SSH in and run:

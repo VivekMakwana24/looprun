@@ -21,5 +21,5 @@ Written by the DevOps/Compliance builder in response to `docs/verification/O1-C1
 ## DevOps / owner decisions still open
 13. Pin GitHub Actions by SHA and Flutter by version; add a CI gate to `release-android.yml` (finding 21).
 14. Automatic rollback after failed deploy health check (finding 21).
-15. Mongo `wiredTigerCacheSizeGB` cap for small hosts; Caddy wait for healthy api; hard-coded `/opt/looprun/.env` path in prod compose (finding 20).
+15. Done 2026-12-18: Mongo cache cap, and Caddy waits for a healthy api. Still open: hard-coded `/opt/looprun/.env` path in prod compose (finding 20).
 16. Offsite backups (RUNBOOK section 5).
