@@ -19,6 +19,12 @@ ROLE="${ROLE:-LoopRunGitHubDeploy}"
 ENV_NAME="${ENV_NAME:-aws}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 
+CALLER="$(aws sts get-caller-identity --query Arn --output text)"
+case "$CALLER" in
+  *:root)
+    echo "You are signed in as the account's root user. Sign in as an IAM admin user and run this again." >&2
+    exit 1 ;;
+esac
 ACCOUNT="$(aws sts get-caller-identity --query Account --output text)"
 PROVIDER_ARN="arn:aws:iam::${ACCOUNT}:oidc-provider/token.actions.githubusercontent.com"
 
