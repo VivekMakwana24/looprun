@@ -37,6 +37,10 @@ else
     --client-id-list sts.amazonaws.com >/dev/null
 fi
 
+# GitHub now sends the subject with owner and repository ids, for example
+# repo:VivekMakwana24@48508009/looprun@1444659648:environment:aws. Accept both forms.
+REPO_WITH_IDS="${REPO_WITH_IDS:-VivekMakwana24@48508009/looprun@1444659648}"
+
 TRUST="$(mktemp)"
 cat > "$TRUST" <<JSON
 {
@@ -49,7 +53,10 @@ cat > "$TRUST" <<JSON
       "Condition": {
         "StringEquals": {
           "token.actions.githubusercontent.com:aud": "sts.amazonaws.com",
-          "token.actions.githubusercontent.com:sub": "repo:${REPO}:environment:${ENV_NAME}"
+          "token.actions.githubusercontent.com:sub": [
+            "repo:${REPO}:environment:${ENV_NAME}",
+            "repo:${REPO_WITH_IDS}:environment:${ENV_NAME}"
+          ]
         }
       }
     }
