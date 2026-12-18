@@ -76,6 +76,7 @@ jobs:
           pip install ./engine "./server[test]"
       - name: Integration tests (fail if none ran)
         run: |
+          set -o pipefail
           python -m pytest server -m integration -rA | tee integration.log
           if grep -qE '[0-9]+ skipped' integration.log && ! grep -qE '[0-9]+ passed' integration.log; then
             echo "::error::integration tests were skipped, not run"; exit 1
