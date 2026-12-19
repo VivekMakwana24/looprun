@@ -18,6 +18,11 @@ class AppConfig {
     defaultValue: '623419287179-qsuu1f445he87kb6bomk1lp40fnmadk9.apps.googleusercontent.com',
   );
 
+  /// OAuth client of type "iOS" (bundle id app.looprun.looprun) in the same Google Cloud project. Required
+  /// for Google sign-in on iOS: without it the Google SDK aborts the app, so the sign-in service refuses
+  /// with "not set up" instead of calling it. ios/Runner/Info.plist also needs its reversed id as a URL scheme.
+  static const String googleIosClientId = String.fromEnvironment('GOOGLE_IOS_CLIENT_ID');
+
   /// Shown in the location disclosure; must match the host of the map style. The default names the
   /// OpenFreeMap public instance, which the app uses unless MAP_STYLE_URL points elsewhere (then set this too).
   static const String defaultMapTileProvider = 'OpenFreeMap (tiles.openfreemap.org)';

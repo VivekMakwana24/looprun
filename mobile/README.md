@@ -36,6 +36,7 @@ flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8000
 | `API_BASE_URL` | `http://10.0.2.2:8000` | Server origin; `/v1` is appended. Release builds refuse anything but `https://` |
 | `DEV_AUTH` | `true` in debug builds | Dev login (`id_token = "dev:<name>"`). Pass `false` to hide it in a debug build. Never available in release builds, whatever is passed |
 | `GOOGLE_SERVER_CLIENT_ID` | `623419287179-qsuu...apps.googleusercontent.com` | OAuth client of type **Web application** (project of the dev server), so Google returns an ID token the server can verify |
+| `GOOGLE_IOS_CLIENT_ID` | empty | OAuth client of type **iOS** (bundle `app.looprun.looprun`), same project. Required for Google sign-in on iOS; empty = the Google button says "not set up" instead of calling the SDK (which would abort the app). Info.plist also needs its reversed id as a URL scheme |
 | `MAP_TILE_PROVIDER` | `OpenFreeMap (tiles.openfreemap.org)` | Name shown in the location disclosure; set it together with `MAP_STYLE_URL` if you change the map server |
 | `PRIVACY_POLICY_URL` | placeholder | Opened by the Privacy Policy links (must be `https://` in release) |
 | `MAP_STYLE_URL` | empty | Override of the MapLibre style URL. Empty = OpenFreeMap by theme (below) |

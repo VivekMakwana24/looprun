@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 
@@ -32,10 +33,21 @@ String? googleSignInErrorMessage(String code, String? message) {
 }
 
 class PluginGoogleAuthService implements GoogleAuthService {
+  PluginGoogleAuthService({bool? isIos, String iosClientId = AppConfig.googleIosClientId})
+      : _isIos = isIos ?? (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS),
+        _iosClientId = iosClientId;
+
+  final bool _isIos;
+  final String _iosClientId;
+
   @override
   Future<String?> signInForIdToken() async {
+    // Without an iOS client id the Google SDK raises a native exception ("No active configuration")
+    // that Dart cannot catch: the app would be killed. Refuse before calling the plugin.
+    if (_isIos && _iosClientId.isEmpty) throw const AppException(googleNotSetUpMessage);
     final google = GoogleSignIn(
       scopes: const ['email'],
+      clientId: _isIos ? _iosClientId : null,
       serverClientId: AppConfig.googleServerClientId.isEmpty ? null : AppConfig.googleServerClientId,
     );
     String? idToken;
@@ -44,10 +56,13 @@ class PluginGoogleAuthService implements GoogleAuthService {
       if (account == null) return null;
       idToken = (await account.authentication).idToken;
     } on PlatformException catch (e) {
+      // Debug builds only: the raw code is what tells the console problems apart (ApiException 10, 12500...).
+      if (kDebugMode) debugPrint('GoogleSignIn PlatformException code=${e.code} message=${e.message}');
       final text = googleSignInErrorMessage(e.code, e.message);
       if (text == null) return null;
       throw AppException(text);
-    } catch (_) {
+    } catch (e) {
+      if (kDebugMode) debugPrint('GoogleSignIn error: $e');
       throw const AppException(googleFailedMessage);
     }
     if (idToken == null) {

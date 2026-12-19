@@ -7,3 +7,6 @@ __pycache__/
 .env
 build/
 .dart_tool/
+# IDE project files (personal)
+.idea/
+*.iml

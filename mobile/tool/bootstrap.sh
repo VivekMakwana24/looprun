@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Generates the android/ Gradle scaffold with `flutter create`, then re-applies our
+# Generates the android/ Gradle scaffold and the ios/ Xcode scaffold with `flutter create`, then re-applies our
 # AndroidManifest.xml and runs tool/patch_android.sh. Safe to run repeatedly.
 set -euo pipefail
 HERE="$(cd "$(dirname "$0")/.." && pwd)"
@@ -10,13 +10,23 @@ MANIFEST="$HERE/android/app/src/main/AndroidManifest.xml"
 cp "$MANIFEST" "$TMP/AndroidManifest.looprun.xml"
 
 mkdir "$TMP/gen"
-( cd "$TMP/gen" && flutter create --org app.looprun --project-name looprun --platforms android . )
+( cd "$TMP/gen" && flutter create --org app.looprun --project-name looprun --platforms android,ios . )
 
 mkdir -p "$HERE/android"
 cp -R "$TMP/gen/android/." "$HERE/android/"
 cp "$TMP/AndroidManifest.looprun.xml" "$MANIFEST"
 
 bash "$HERE/tool/patch_android.sh" "$HERE/android"
+
+# iOS scaffold (gitignored, like android/). Copied only when missing so local edits to Info.plist
+# (GIDClientID / URL scheme) are never overwritten; delete ios/ and re-run to regenerate it.
+# maplibre_gl needs iOS 15.5, the template sets 13.0.
+if [ ! -d "$HERE/ios" ]; then
+  cp -R "$TMP/gen/ios" "$HERE/ios"
+  echo "bootstrap: added ios/"
+fi
+perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\.\d+;/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g' \
+  "$HERE/ios/Runner.xcodeproj/project.pbxproj"
 
 # Android Studio / IntelliJ project files. Without the Dart module file the IDE does not
 # treat lib/ as part of the project and refuses to run lib/main.dart ("Entrypoint isn't
