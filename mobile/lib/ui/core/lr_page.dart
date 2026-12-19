@@ -25,7 +25,8 @@ class LrPage extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+              // Design boards 09 to 16: a 56 px bar, back button, 30 px italic title.
+              padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
               child: Row(
                 children: [
                   LrIconButton(
@@ -34,13 +35,13 @@ class LrPage extends StatelessWidget {
                     semanticLabel: 'Back',
                     onTap: onBack ?? () => Navigator.of(context).maybePop(),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 6),
                   Expanded(
                     child: Text(
                       title,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: LrText.display(40, color: c.text, tracking: 0.01, height: 0.95),
+                      style: LrText.display(30, color: c.text, tracking: 0.01, height: 1),
                     ),
                   ),
                   ...actions,

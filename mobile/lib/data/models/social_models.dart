@@ -147,7 +147,16 @@ class TakenFrom {
       TakenFrom(user: _user(j['user']), cells: _i(j['cells']) ?? 0);
 }
 
-/// A run as shown in the feed and in the run history. Never carries a route, loop shape or start/end point.
+/// Who may see a run (design v2): its owner only, followers (the default), or everybody on Discover.
+abstract final class RunVisibility {
+  static const private = 'private';
+  static const followers = 'followers';
+  static const public = 'public';
+  static const all = [private, followers, public];
+}
+
+/// A run as shown in the feed and in the run history. Never carries a route, loop shape or start/end point:
+/// [shape] is the claimed cells as relative axial offsets (q, r), so the app can draw them without a place.
 class RunCard {
   const RunCard({
     required this.id,
@@ -165,6 +174,11 @@ class RunCard {
     this.kudosByMe = false,
     this.commentCount = 0,
     this.status = RunStatus.accepted,
+    this.title,
+    this.description,
+    this.shape = const [],
+    this.visibility = RunVisibility.followers,
+    this.routeShared = false,
   });
 
   final String id;
@@ -189,6 +203,22 @@ class RunCard {
   final int commentCount;
   final String status;
 
+  /// The owner's own name for the run, at most 60 characters; null when not named.
+  final String? title;
+
+  /// At most 200 characters; null when not written.
+  final String? description;
+
+  /// Axial offsets (q, r) of up to 40 claimed cells, smallest q and r 0. Empty when none can be shown.
+  final List<(int, int)> shape;
+  final String visibility;
+
+  /// True when GET /runs/{id}/route answers.
+  final bool routeShared;
+
+  bool get isPrivate => visibility == RunVisibility.private;
+  bool get isPublic => visibility == RunVisibility.public;
+
   bool get isAccepted => status == RunStatus.accepted;
   bool get isProcessing => status == RunStatus.processing;
 
@@ -208,7 +238,17 @@ class RunCard {
         kudosByMe: j['kudos_by_me'] == true,
         commentCount: _i(j['comment_count']) ?? 0,
         status: (j['status'] ?? RunStatus.accepted).toString(),
+        title: _text(j['title']),
+        description: _text(j['description']),
+        shape: [
+          for (final p in (j['shape'] is List ? j['shape'] as List : const []))
+            if (p is List && p.length == 2 && p[0] is num && p[1] is num) ((p[0] as num).toInt(), (p[1] as num).toInt()),
+        ],
+        visibility: RunVisibility.all.contains(j['visibility']) ? j['visibility'] as String : RunVisibility.followers,
+        routeShared: j['route_shared'] == true,
       );
+
+  static String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
 
   RunCard copyWith({int? kudosCount, bool? kudosByMe, int? commentCount}) => RunCard(
         id: id,
@@ -226,7 +266,28 @@ class RunCard {
         kudosByMe: kudosByMe ?? this.kudosByMe,
         commentCount: commentCount ?? this.commentCount,
         status: status,
+        title: title,
+        description: description,
+        shape: shape,
+        visibility: visibility,
+        routeShared: routeShared,
       );
+}
+
+/// PATCH /runs/{id}: only the fields that are not null are sent; an empty string clears a title or description.
+class RunUpdate {
+  const RunUpdate({this.title, this.description, this.visibility, this.routeShared});
+  final String? title;
+  final String? description;
+  final String? visibility;
+  final bool? routeShared;
+
+  Map<String, dynamic> toJson() => {
+        if (title != null) 'title': title,
+        if (description != null) 'description': description,
+        if (visibility != null) 'visibility': visibility,
+        if (routeShared != null) 'route_shared': routeShared,
+      };
 }
 
 class Comment {

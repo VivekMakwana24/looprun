@@ -13,10 +13,13 @@ Architecture: docs/MOBILE_ARCHITECTURE.md (views + Riverpod notifier view models
   `lib/core/theme.dart`, values copied from the mockups' CSS); widgets read `context.lr`. `architecture_test` fails on a
   `Color(0x..)` or `Colors.*` (other than transparent) under `lib/ui/`. The chosen theme is kept in shared_preferences
   (`ThemeRepository`, `ThemeViewModel`). Fonts Barlow / Barlow Condensed are bundled (pubspec `fonts:`), never downloaded.
-- **Navigation:** go_router `ShellRoute` with the lane bar (1 MAP `/home`, 2 BOARD `/board`, 3 YOU `/you`). The live run
+- **Navigation:** go_router `StatefulShellRoute` with the Start dock (`LrDock`, design board "Nav dock (shared)"): MAP
+  `/home`, FEED `/feed`, BOARD `/board`, YOU `/you`, and the hexagonal RUN button in the middle. The dock floats over the
+  tabs (`extendBody`), so every tab ends its content with `dockClearance(context)`. RUN works from every tab: `HomeShell`
+  asks for permission, starts the run and opens it (or leads back to the one being recorded). The live run
   (`/home/record`) and a result (`/home/run/<id>`) are children of `/home` drawn on the root navigator, so a finished run
   `go`es to its result and back leads to the map. `HomeShell` does crash recovery, keeps the upload ticker alive on all
-  three lanes and opens the result when a run finishes (also after the notification's Stop).
+  tabs and opens the result when a run finishes (also after the notification's Stop).
 - **Cells are hexagons** from `Cell.boundary` (D10): one GeoJSON source, one fill layer per kind (yours, fading at 0.4,
   others at 0.88, private with a dashed line layer), a circle layer fallback for cells without a boundary
   (`ui/map/cell_geojson.dart`, `cell_map.dart`). One `setGeoJsonSource` per change (review F17). Fading = own cell with
@@ -72,10 +75,12 @@ Architecture: docs/MOBILE_ARCHITECTURE.md (views + Riverpod notifier view models
 
 ## Phase 1a: social surfaces
 
-- **Navigation:** lanes stay 1 MAP, 2 BOARD, 3 YOU. The feed lives on BOARD as a hub with three tabs (FEED, RANKS, RIVALS), not a
-  fourth lane: a fourth lane would crowd the numbered nav and the design has no slot for it, and the feed, the ranks and rivals are
-  all "other runners". Search, rivals list, run detail and public profiles are full-screen pages above the shell.
-  The inbox bell with the unread count sits on the map header (`/home/inbox`); the count refreshes when lane 1 is shown.
+- **Navigation:** the redesign (canvas "Looprun app redesign", boards 01 to 16) gives the feed its own dock tab. FEED opens
+  on a DISCOVER wall (tiles in the design's 8 x 9 mosaic, panned in both directions, nearest tile glides to the middle,
+  minimap) with a LIST switch above the dock. A tile shows the size of the run's haul as a hexagon cluster, never its place
+  (the server sends no geometry). BOARD is the ranking with a rivals banner on top that opens RIVALS (`/board/battles`).
+  Search, rivals list, run detail and public profiles are full-screen pages above the shell. The inbox bell with the unread
+  count sits on the map header (`/home/inbox`); the count refreshes when the map tab is shown.
 - **Layers:** services (`SocialApi`) -> repositories (user, feed, battle, notification, report; each takes only `ApiService`) ->
   Riverpod notifiers. `PagedViewModel` is the shared cursor list (`items`/`next_cursor`, refresh, load more, retry, optimistic
   replace/remove). `SocialActionsViewModel` holds follow/block/report/kudos calls and returns friendly outcomes.
@@ -104,3 +109,8 @@ foreground-task 11 `init`/`startService`/`ServiceRequestFailure`/`requestNotific
 7. Widget tests import `app.dart`, which pulls in `maplibre_gl` and Drift; they only need these to compile on the VM (UNKNOWN, plausible).
 8. Manifest keeps `tools:replace="android:foregroundServiceType"` (harmless; plugin declares no service of its own).
 9. `url_launcher` 6.3 `launchUrl(..., mode: LaunchMode.externalApplication)` (compiled in CI; not run on a device).
+- Design v2 runs (D14, D15): FEED's Discover wall reads `GET /feed/discover` (falls back to `/feed` on a server
+  without it); tiles and run detail draw `RunCard.shape` with `HexCluster` (ui/core/hex_cluster.dart). The owner
+  edits title, description, visibility and route sharing from the pencil on run detail (`run_edit_sheet.dart`);
+  a shared route is drawn by `RouteSketch` without map tiles. The inbox "cells fading" row reads the map view
+  model only while it exists (D16).

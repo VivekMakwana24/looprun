@@ -7,6 +7,7 @@ import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../data/models/social_models.dart';
 import '../auth/auth_view_model.dart';
+import '../core/hex_cluster.dart';
 import '../core/initials_avatar.dart';
 import '../core/lr_page.dart';
 import '../core/report_dialog.dart';
@@ -15,6 +16,8 @@ import '../core/widgets.dart';
 import 'feed_screen.dart';
 import 'run_card_view.dart';
 import 'run_detail_view_model.dart';
+import 'run_edit_sheet.dart';
+import 'route_sketch.dart';
 
 /// One run with its comments. Comments can be added and (own, or any on your own run) deleted; other
 /// people's comments and runs can be reported, and their authors blocked.
@@ -105,6 +108,19 @@ class _RunDetailScreenState extends ConsumerState<RunDetailScreen> {
     final mine = card != null && card.user.id == myId;
 
     final children = <Widget>[
+      if (card != null && card.shape.isNotEmpty) ...[
+        Container(
+          key: const Key('detail_hexes'),
+          height: 150,
+          decoration: BoxDecoration(
+            color: c.map,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: c.line),
+          ),
+          child: HexCluster(card: card, fill: mine ? c.accent : c.rival),
+        ),
+        const SizedBox(height: 12),
+      ],
       if (card != null)
         RunCardView(
           key: const Key('detail_card'),
@@ -119,6 +135,20 @@ class _RunDetailScreenState extends ConsumerState<RunDetailScreen> {
         )
       else if (state.loading && !state.loaded)
         const SizedBox.shrink(),
+      if (state.route.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        RouteSketch(points: state.route),
+      ] else if (card != null && !card.routeShared && card.isAccepted) ...[
+        const SizedBox(height: 10),
+        Row(
+          key: const Key('detail_route_hidden'),
+          children: [
+            Icon(Icons.visibility_off_outlined, size: 16, color: c.muted),
+            const SizedBox(width: 6),
+            Text('Route hidden', style: LrText.body(13, color: c.muted)),
+          ],
+        ),
+      ],
       const SizedBox(height: 20),
       Text('COMMENTS', style: LrText.label(14, color: c.muted)),
       const SizedBox(height: 8),
@@ -178,6 +208,24 @@ class _RunDetailScreenState extends ConsumerState<RunDetailScreen> {
 
     return LrPage(
       title: 'RUN',
+      actions: [
+        if (mine && card.isAccepted)
+          LrIconButton(
+            key: const Key('run_edit_button'),
+            icon: Icons.edit_outlined,
+            semanticLabel: 'Name this run and choose who sees it',
+            onTap: () => showRunEditSheet(
+              context,
+              card: card,
+              onSave: (e) => vm.save(
+                title: e.title,
+                description: e.description,
+                visibility: e.visibility,
+                routeShared: e.routeShared,
+              ),
+            ),
+          ),
+      ],
       child: Column(
         children: [
           Expanded(

@@ -7,10 +7,12 @@ import 'core/theme.dart';
 import 'ui/auth/auth_view_model.dart';
 import 'data/models/social_models.dart';
 import 'ui/auth/sign_in_screen.dart';
+import 'ui/battles/battles_screen.dart';
 import 'ui/board/board_screen.dart';
 import 'ui/disclosure/disclosure_screen.dart';
 import 'ui/disclosure/disclosure_view_model.dart';
 import 'ui/home/home_screen.dart';
+import 'ui/feed/feed_screen.dart';
 import 'ui/feed/run_detail_screen.dart';
 import 'ui/history/history_screen.dart';
 import 'ui/inbox/inbox_screen.dart';
@@ -66,7 +68,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(path: splashPath, builder: (context, state) => const _Splash()),
       GoRoute(path: signInPath, builder: (context, state) => const SignInScreen()),
       GoRoute(path: disclosurePath, builder: (context, state) => const DisclosureScreen()),
-      // The three lanes keep their state (review follow-up 3): the map is not rebuilt on a lane switch, so
+      // The four dock tabs keep their state (review follow-up 3): the map is not rebuilt on a tab switch, so
       // the camera stays and no new GPS read happens.
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(
@@ -99,10 +101,18 @@ final routerProvider = Provider<GoRouter>((ref) {
             ),
           ]),
           StatefulShellBranch(routes: [
+            GoRoute(path: feedPath, builder: (context, state) => const FeedScreen()),
+          ]),
+          StatefulShellBranch(routes: [
             GoRoute(
               path: boardPath,
               builder: (context, state) => const BoardScreen(),
               routes: [
+                GoRoute(
+                  path: 'battles',
+                  parentNavigatorKey: rootKey,
+                  builder: (context, state) => const BattlesScreen(),
+                ),
                 GoRoute(
                   path: 'search',
                   parentNavigatorKey: rootKey,
