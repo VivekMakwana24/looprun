@@ -28,6 +28,13 @@ fi
 perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\.\d+;/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g' \
   "$HERE/ios/Runner.xcodeproj/project.pbxproj"
 
+# Launcher icons (ours, tracked in branding/; regenerate with branding/generate.py). Applied on every run so
+# the flutter create defaults never come back.
+cp -R "$HERE/branding/android/res/." "$HERE/android/app/src/main/res/"
+ICONSET="$HERE/ios/Runner/Assets.xcassets/AppIcon.appiconset"
+rm -rf "$ICONSET" && mkdir -p "$ICONSET"
+cp -R "$HERE/branding/ios/AppIcon.appiconset/." "$ICONSET/"
+
 # Android Studio / IntelliJ project files. Without the Dart module file the IDE does not
 # treat lib/ as part of the project and refuses to run lib/main.dart ("Entrypoint isn't
 # within the current project"). Only copied when missing, so the user's own IDE settings
