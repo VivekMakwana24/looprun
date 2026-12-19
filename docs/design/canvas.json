@@ -1,29 +1,219 @@
 {
-  "v": 3,
-  "createdOnFiles": {"v": 1, "at": "2026-11-16T17:25:00Z"},
-  "title": "Looprun app redesign",
-  "launch": {"view": "canvas"},
-  "pages": [],
-  "boards": {
-    "Main.dc.html": {"x": 940, "y": 0, "w": 390, "h": 844, "title": "03 Map (home)", "is_interactive": true, "radius": 36},
-    "SignIn.dc.html": {"x": 0, "y": 0, "w": 390, "h": 844, "title": "01 Sign in", "is_interactive": true, "radius": 36},
-    "Disclosure.dc.html": {"x": 470, "y": 0, "w": 390, "h": 1200, "title": "02 Location disclosure", "is_interactive": true, "radius": 36},
-    "Run.dc.html": {"x": 1410, "y": 0, "w": 390, "h": 844, "title": "04 Live run", "is_interactive": true, "radius": 36},
-    "Result.dc.html": {"x": 1880, "y": 0, "w": 390, "h": 900, "title": "05 Run result", "is_interactive": true, "radius": 36},
-    "Leaderboard.dc.html": {"x": 2350, "y": 0, "w": 390, "h": 844, "title": "06 The board", "is_interactive": true, "radius": 36},
-    "Profile.dc.html": {"x": 2820, "y": 0, "w": 390, "h": 1040, "title": "07 You", "is_interactive": true, "radius": 36}
+ "v": 3,
+ "createdOnFiles": {
+  "v": 1,
+  "at": "2026-11-16T17:25:00Z"
+ },
+ "title": "Looprun app redesign",
+ "launch": {
+  "view": "canvas"
+ },
+ "pages": [],
+ "boards": {
+  "Main.dc.html": {
+   "x": 940,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "03 Map (home)",
+   "is_interactive": true,
+   "radius": 36
   },
-  "order": [
-    "Main.dc.html",
-    "SignIn.dc.html",
-    "Disclosure.dc.html",
-    "Run.dc.html",
-    "Result.dc.html",
-    "Leaderboard.dc.html",
-    "Profile.dc.html"
-  ],
-  "notes": {
-    "title": {"x": 0, "y": -300, "text": "Looprun · Night Track", "kind": "title1", "maxW": 3210}
+  "SignIn.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "01 Sign in",
+   "is_interactive": true,
+   "radius": 36
   },
-  "designSystems": []
+  "Disclosure.dc.html": {
+   "x": 470,
+   "y": 0,
+   "w": 390,
+   "h": 1200,
+   "title": "02 Location disclosure",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "Run.dc.html": {
+   "x": 1410,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "04 Live run",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "Result.dc.html": {
+   "x": 1880,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "05 Run result",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "Leaderboard.dc.html": {
+   "x": 2350,
+   "y": 0,
+   "w": 390,
+   "h": 900,
+   "title": "06 The board",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "Profile.dc.html": {
+   "x": 2820,
+   "y": 0,
+   "w": 390,
+   "h": 1500,
+   "title": "07 You",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "Discover.dc.html": {
+   "x": 3290,
+   "y": 0,
+   "w": 390,
+   "h": 844,
+   "title": "08 Feed (discover)",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "RunDetail.dc.html": {
+   "x": 0,
+   "y": 1820,
+   "w": 390,
+   "h": 900,
+   "title": "09 Run detail",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "RunnerProfile.dc.html": {
+   "x": 470,
+   "y": 1820,
+   "w": 390,
+   "h": 760,
+   "title": "10 Runner profile",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "Battles.dc.html": {
+   "x": 940,
+   "y": 1820,
+   "w": 390,
+   "h": 780,
+   "title": "11 Rivals and battles",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "Inbox.dc.html": {
+   "x": 1410,
+   "y": 1820,
+   "w": 390,
+   "h": 640,
+   "title": "12 Inbox",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "People.dc.html": {
+   "x": 1880,
+   "y": 1820,
+   "w": 390,
+   "h": 780,
+   "title": "13 People",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "ReportSheet.dc.html": {
+   "x": 2350,
+   "y": 1820,
+   "w": 390,
+   "h": 844,
+   "title": "14 Report and block",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "MyRuns.dc.html": {
+   "x": 2820,
+   "y": 1820,
+   "w": 390,
+   "h": 720,
+   "title": "15 My runs",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "NameBlocked.dc.html": {
+   "x": 3290,
+   "y": 1820,
+   "w": 390,
+   "h": 640,
+   "title": "16 Name and blocked",
+   "is_interactive": true,
+   "radius": 36
+  },
+  "Dock.dc.html": {
+   "x": 3760,
+   "y": 0,
+   "w": 390,
+   "h": 116,
+   "title": "Nav dock (shared)",
+   "is_interactive": true,
+   "radius": 28
+  }
+ },
+ "order": [
+  "Main.dc.html",
+  "SignIn.dc.html",
+  "Disclosure.dc.html",
+  "Run.dc.html",
+  "Result.dc.html",
+  "Leaderboard.dc.html",
+  "Profile.dc.html",
+  "Discover.dc.html",
+  "RunDetail.dc.html",
+  "RunnerProfile.dc.html",
+  "Battles.dc.html",
+  "Inbox.dc.html",
+  "People.dc.html",
+  "ReportSheet.dc.html",
+  "MyRuns.dc.html",
+  "NameBlocked.dc.html",
+  "Dock.dc.html"
+ ],
+ "notes": {
+  "title": {
+   "x": 0,
+   "y": -300,
+   "text": "Looprun \u00b7 Night Track",
+   "kind": "title1",
+   "maxW": 3700
+  },
+  "t2": {
+   "x": 0,
+   "y": 1560,
+   "text": "Phase 1a, built in the app",
+   "kind": "title1",
+   "maxW": 3700
+  },
+  "s1": {
+   "x": 3760,
+   "y": 220,
+   "w": 520,
+   "text": "Single source of truth. Every screen the app has today is on this canvas: boards 01 to 16. The Start dock replaces the old tab bar on Map, Feed, Board and You. Build from these boards, not from older mockups.",
+   "size": "s",
+   "fill": "gray"
+  },
+  "s2": {
+   "x": 3760,
+   "y": 420,
+   "w": 520,
+   "text": "Not yet designed or built (phase 1b): photo and video tiles in the feed, shared route lines, push settings, onboarding tour. Add each here first, then build it.",
+   "size": "s",
+   "fill": "gray"
+  }
+ },
+ "designSystems": []
 }
