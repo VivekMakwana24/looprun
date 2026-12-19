@@ -105,6 +105,8 @@ class AndroidForegroundService implements ForegroundService {
       serviceTypes: [ForegroundServiceTypes.location],
       notificationTitle: 'Looprun',
       notificationText: 'Recording your run',
+      // The white hexagon runner (drawable ic_stat_looprun, named in AndroidManifest.xml).
+      notificationIcon: const NotificationIcon(metaDataName: 'app.looprun.NOTIFICATION_ICON'),
       notificationButtons: _buttons,
       callback: looprunServiceCallback,
     );

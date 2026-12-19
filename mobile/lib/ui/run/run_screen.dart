@@ -10,13 +10,27 @@ import '../../domain/recorder/gps_health.dart';
 import '../../domain/recorder/loop_gap.dart';
 import '../../domain/recorder/run_recorder.dart';
 import '../core/widgets.dart';
+import '../map/map_view_model.dart';
 import 'loop_painter.dart';
+import 'run_map.dart';
 import 'run_view_model.dart';
 
-/// The live run: time, distance, pace, the loop so far and the controls. Recording itself lives in the
-/// repository; leaving this screen does not stop it (the map's start button leads back here).
-class RunScreen extends ConsumerWidget {
+/// The live run: time, distance, pace, the loop so far and the controls, either as the stats view or as a
+/// full-screen map with the same numbers on top. A button on each switches to the other. Recording itself
+/// lives in the repository; leaving this screen does not stop it (the dock's RUN button leads back here).
+class RunScreen extends ConsumerStatefulWidget {
   const RunScreen({super.key});
+
+  @override
+  ConsumerState<RunScreen> createState() => _RunScreenState();
+}
+
+class _RunScreenState extends ConsumerState<RunScreen> {
+  /// Full-screen map instead of the stats view.
+  bool _mapView = false;
+
+  /// The map keeps the runner in the middle until they touch it.
+  bool _follow = true;
 
   void _leave(BuildContext context) {
     if (context.canPop()) {
@@ -31,7 +45,7 @@ class RunScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final c = context.lr;
     final run = ref.watch(runViewModelProvider);
     final vm = ref.read(runViewModelProvider.notifier);
@@ -39,13 +53,40 @@ class RunScreen extends ConsumerWidget {
     // Finished counts as live until the frame has moved on to the result (no "no run" flash).
     final live = !run.saveFailed && (run.isActive || stopping || run.status == RecorderStatus.finished);
 
+    final controls = _Controls(
+      status: run.status,
+      onPause: vm.pause,
+      onResume: vm.resume,
+      onFinish: () => _finish(context, ref),
+    );
+
+    if (live && _mapView) {
+      return Scaffold(
+        backgroundColor: c.bg,
+        body: _LiveMap(
+          run: run,
+          follow: _follow,
+          onFollow: () => setState(() => _follow = true),
+          onUserMoved: () => setState(() => _follow = false),
+          onStats: () => setState(() => _mapView = false),
+          controls: controls,
+        ),
+      );
+    }
+
     return Scaffold(
       backgroundColor: c.bg,
       body: SafeArea(
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
           child: live
-              ? _Live(run: run)
+              ? _Live(
+                  run: run,
+                  onMap: () => setState(() {
+                    _mapView = true;
+                    _follow = true;
+                  }),
+                )
               : run.saveFailed
                   ? _SaveFailed(
                       onRetry: vm.retrySave,
@@ -66,12 +107,7 @@ class RunScreen extends ConsumerWidget {
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    _Controls(
-                      status: run.status,
-                      onPause: vm.pause,
-                      onResume: vm.resume,
-                      onFinish: () => _finish(context, ref),
-                    ),
+                    controls,
                     const SizedBox(height: 12),
                     Row(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -172,8 +208,11 @@ class _SaveFailed extends StatelessWidget {
 }
 
 class _Live extends ConsumerWidget {
-  const _Live({required this.run});
+  const _Live({required this.run, required this.onMap});
   final RecordingSnapshot run;
+
+  /// Opens the full-screen map.
+  final VoidCallback onMap;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -184,7 +223,7 @@ class _Live extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         SizedBox(
-          height: 44,
+          height: 48,
           child: Row(
             children: [
               _StatusChip(status: run.status),
@@ -197,6 +236,13 @@ class _Live extends ConsumerWidget {
                     child: _GpsAccuracy(health: run.health, accuracyM: run.accuracyM),
                   ),
                 ),
+              ),
+              const SizedBox(width: 10),
+              LrIconButton(
+                key: const Key('run_map_button'),
+                icon: Icons.map_outlined,
+                semanticLabel: 'Show the full map',
+                onTap: onMap,
               ),
             ],
           ),
@@ -510,6 +556,250 @@ class _Controls extends StatelessWidget {
             foreground: c.onPaper,
             leading: stopMark,
             onTap: onFinish,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// The full-screen map with the run's numbers on top and the controls at the bottom.
+class _LiveMap extends ConsumerWidget {
+  const _LiveMap({
+    required this.run,
+    required this.follow,
+    required this.onFollow,
+    required this.onUserMoved,
+    required this.onStats,
+    required this.controls,
+  });
+
+  final RecordingSnapshot run;
+  final bool follow;
+  final VoidCallback onFollow;
+  final VoidCallback onUserMoved;
+  final VoidCallback onStats;
+  final Widget controls;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final c = context.lr;
+    final sketch = ref.watch(loopSketchProvider);
+    final showMap = ref.watch(mapCanvasEnabledProvider);
+    final p = sketch.progress;
+    final gap = p.gapM;
+    final loopLine = p.closed
+        ? 'Loop closed'
+        : (gap == null ? 'Run out, then come back round' : '${formatDistance(gap)} to close the loop');
+    final pad = MediaQuery.of(context).padding;
+
+    BoxDecoration panel([double radius = 22]) => BoxDecoration(
+          color: c.surface.withValues(alpha: 0.94),
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(color: c.line),
+          boxShadow: [BoxShadow(color: c.shadow.withValues(alpha: 0.35), blurRadius: 20, offset: const Offset(0, 6))],
+        );
+
+    Widget metric(String label, String value, String unit, {Key? key}) => Expanded(
+          child: Semantics(
+            label: '$label $value $unit',
+            excludeSemantics: true,
+            child: Column(
+              key: key,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: LrText.label(12, color: c.muted)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      Text(value, style: LrText.display(34, color: c.text, height: 1)),
+                      if (unit.isNotEmpty) ...[
+                        const SizedBox(width: 4),
+                        Text(unit, style: LrText.body(13, weight: FontWeight.w500, color: c.text2)),
+                      ],
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+
+    return Stack(
+      key: const Key('run_map_view'),
+      children: [
+        Positioned.fill(
+          child: showMap
+              ? RunMap(path: sketch.points, gapTarget: p.closed ? null : p.target, follow: follow, onUserMoved: onUserMoved)
+              : ColoredBox(color: c.map),
+        ),
+        // Numbers on top.
+        Positioned(
+          left: 12,
+          right: 12,
+          top: pad.top + 10,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  Flexible(
+                    child: Container(
+                      height: 48,
+                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                      decoration: panel(16),
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            _StatusChip(status: run.status),
+                            const SizedBox(width: 12),
+                            Container(width: 1, height: 18, color: c.line),
+                            const SizedBox(width: 12),
+                            _GpsAccuracy(health: run.health, accuracyM: run.accuracyM),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  const Spacer(),
+                  DecoratedBox(
+                    decoration: panel(16),
+                    child: LrIconButton(
+                      key: const Key('run_stats_button'),
+                      icon: Icons.close_fullscreen,
+                      semanticLabel: 'Back to the stats view',
+                      onTap: onStats,
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
+                decoration: panel(),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      children: [
+                        Expanded(
+                          flex: 5,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text('TIME', style: LrText.label(12, color: c.muted)),
+                              FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  formatDuration(run.elapsedMs),
+                                  key: const Key('run_map_time'),
+                                  style: LrText.display(56, color: c.text, tracking: -0.01, height: 0.95),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          flex: 6,
+                          child: Row(
+                            children: [
+                              metric('DISTANCE', formatKm(run.distanceM), 'km'),
+                              const SizedBox(width: 10),
+                              metric('PACE', formatPace(run.elapsedMs, run.distanceM), '/km'),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    Container(height: 1, color: c.line),
+                    const SizedBox(height: 10),
+                    Row(
+                      key: const Key('run_map_loop'),
+                      children: [
+                        Icon(p.closed ? Icons.check_circle : Icons.all_inclusive, size: 20, color: c.accentText),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            loopLine,
+                            style: LrText.body(15, weight: FontWeight.w600, color: p.closed ? c.accentText : c.text),
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (run.error != null || run.notice != null) ...[
+                      const SizedBox(height: 8),
+                      Text(
+                        run.error ?? run.notice!,
+                        style: LrText.body(13,
+                            weight: FontWeight.w500, color: run.error != null ? c.danger : c.text2, height: 1.35),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        // Controls at the bottom, with "follow me" above them once the runner moved the map.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!follow && showMap)
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: Padding(
+                    padding: const EdgeInsets.only(right: 16, bottom: 12),
+                    child: LrIconButton(
+                      key: const Key('run_follow_button'),
+                      icon: Icons.my_location,
+                      semanticLabel: 'Follow me on the map',
+                      filled: true,
+                      onTap: onFollow,
+                    ),
+                  ),
+                ),
+              Container(
+                padding: EdgeInsets.fromLTRB(16, 16, 16, 12 + pad.bottom),
+                decoration: BoxDecoration(
+                  color: c.surface,
+                  borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+                  border: Border(top: BorderSide(color: c.line)),
+                ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    controls,
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.lock_outline, size: 16, color: c.muted),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text('Lock your screen. Looprun keeps recording.',
+                              style: LrText.body(13, color: c.muted)),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],

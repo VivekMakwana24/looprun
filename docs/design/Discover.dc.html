@@ -1,0 +1,376 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looprun discover feed</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.lr{--bg:#0A0C0B;--surface:#121513;--raised:#181C19;--line:#262C28;--text:#F2F5EE;--text2:#C9CFC8;--muted:#A9B1A9;--accent:#C8F560;--accent-text:#C8F560;--on-accent:#0A0C0B;--rival:#FF7A45;--map:#0D100E;--park:#111A13;--road:#181D1A;--lane:#222824;--hid-fill:#262C28;--hid-line:#69726A;--paper:#F2F5EE;--on-paper:#0A0C0B;--dot:#FFFFFF;--dot-ring:#0A0C0B;--danger:#FF8A7A}
+.lr[data-theme="tartan"]{--bg:#170B09;--surface:#22110D;--raised:#2C1711;--line:#40231B;--text:#FBEFE9;--text2:#E3CFC6;--muted:#C2A69B;--accent:#FF5B3A;--accent-text:#FF7A5C;--on-accent:#170B09;--rival:#8FD0FF;--map:#1C0E0B;--park:#24140F;--road:#2B1812;--lane:#3A2019;--hid-fill:#33201A;--hid-line:#8C6F64;--paper:#FBEFE9;--on-paper:#170B09;--dot:#FFFFFF;--dot-ring:#170B09;--danger:#FFB4A6}
+.lr[data-theme="dawn"]{--bg:#F3EFE7;--surface:#FFFFFF;--raised:#F8F5EF;--line:#DDD6C9;--text:#15181A;--text2:#3A4044;--muted:#5C6368;--accent:#FF5A1F;--accent-text:#B93A08;--on-accent:#15181A;--rival:#2F6BE6;--map:#E9E4D8;--park:#DCE5CF;--road:#FFFFFF;--lane:#DDD6C9;--hid-fill:#D9D3C7;--hid-line:#7A746A;--paper:#15181A;--on-paper:#F3EFE7;--dot:#15181A;--dot-ring:#FFFFFF;--danger:#B3261E}
+.lr[data-theme="trail"]{--bg:#0C1411;--surface:#121D18;--raised:#18251F;--line:#26372F;--text:#EEF3EC;--text2:#C7D2C8;--muted:#9FB0A4;--accent:#F6B93B;--accent-text:#F6B93B;--on-accent:#0C1411;--rival:#7FD8E8;--map:#0F1814;--park:#14241B;--road:#1A2A22;--lane:#22332B;--hid-fill:#22302A;--hid-line:#6C8074;--paper:#EEF3EC;--on-paper:#0C1411;--dot:#FFFFFF;--dot-ring:#0C1411;--danger:#FF9A8A}
+.lr a{color:var(--accent-text)}
+.scroll{scrollbar-width:none}
+.scroll::-webkit-scrollbar{display:none}
+@keyframes inFromList{from{opacity:0;transform:scale(1.12)}to{opacity:1;transform:scale(1)}}
+@keyframes inFromDiscover{from{opacity:0;transform:scale(.9)}to{opacity:1;transform:scale(1)}}
+.vD{animation:inFromList .38s ease-out both}
+.vL{animation:inFromDiscover .38s ease-out both}
+.lr button{font-family:inherit;cursor:pointer}
+.lr button:focus-visible,.lr a:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+@media (prefers-reduced-motion: reduce){.vD,.vL{animation:none}}
+</style>
+</helmet>
+<div class="lr" data-theme="{{theme}}" onWheel="{{onWheel}}" style="position:relative;width:390px;height:844px;box-sizing:border-box;background:var(--bg);color:var(--text);font-family:'Barlow',system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden">
+
+  <div style="flex:1;min-height:0;position:relative">
+    <sc-if value="{{ isD }}" hint-placeholder-val="{{ true }}">
+      <div class="vD" style="position:absolute;inset:0">
+        <div class="scroll" ref="{{scrollRef}}" onScroll="{{onScroll}}" style="position:absolute;inset:0;overflow:auto">
+          <div style="position:relative;width:1920px;height:2700px;background:var(--bg)">
+            <sc-for list="{{tiles}}" as="c" hint-placeholder-count="6">
+              <button onClick="{{ c.open }}" aria-label="{{ c.aria }}" style="position:absolute;left:{{c.x}}px;top:{{c.y}}px;width:{{c.w}}px;height:{{c.h}}px;transform:{{c.tf}};opacity:{{c.op}};padding:0;margin:0;border:1px solid var(--line);border-radius:18px;background:var(--surface);color:var(--text);display:flex;flex-direction:column;overflow:hidden;text-align:left">
+                <div style="position:relative;flex:1;min-height:0;width:100%;background:var(--map);overflow:hidden" aria-hidden="true">
+                  <sc-if value="{{ c.isCells }}" hint-placeholder-val="{{ true }}">
+                    <svg viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid meet" style="position:absolute;inset:0;width:100%;height:100%">
+                      <path d="{{c.d3}}" fill="none" stroke-width=".7" stroke-dasharray="1.6 1.6" style="stroke:var(--hid-line)"></path>
+                      <path d="{{c.d2}}" fill-opacity=".4" style="fill:{{c.fill}}"></path>
+                      <path d="{{c.d}}" style="fill:{{c.fill}}"></path>
+                    </svg>
+                  </sc-if>
+                  <sc-if value="{{ c.isScene }}" hint-placeholder-val="{{ false }}">
+                    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%">
+                      <rect width="100" height="100" fill="{{c.sky}}"></rect>
+                      <circle cx="{{c.sunX}}" cy="{{c.sunY}}" r="9" fill="{{c.sun}}"></circle>
+                      <path d="{{c.hills1}}" fill="{{c.h1}}"></path>
+                      <path d="{{c.hills2}}" fill="{{c.h2}}"></path>
+                    </svg>
+                  </sc-if>
+                  <sc-if value="{{ c.isVideo }}" hint-placeholder-val="{{ false }}">
+                    <div style="position:absolute;left:50%;top:50%;width:44px;height:44px;margin:-22px 0 0 -22px;border-radius:50%;background:rgba(10,12,11,.74);display:flex;align-items:center;justify-content:center">
+                      <svg width="18" height="18" viewBox="0 0 24 24" fill="#F2F5EE"><path d="M7 4l13 8-13 8z"></path></svg>
+                    </div>
+                    <div style="position:absolute;right:8px;bottom:8px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:13px;letter-spacing:.06em;background:rgba(10,12,11,.8);color:#F2F5EE;border-radius:8px;padding:2px 7px">{{c.dur}}</div>
+                  </sc-if>
+                  <sc-if value="{{ c.isRoute }}" hint-placeholder-val="{{ false }}">
+                    <svg viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%">
+                      <path d="M-50 -25H50M-50 0H50M-50 25H50M-25 -50V50M0 -50V50M25 -50V50" stroke-width=".7" fill="none" style="stroke:var(--road)"></path>
+                      <path d="{{c.routeD}}" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" style="stroke:{{c.fill}}"></path>
+                      <circle cx="{{c.rx0}}" cy="{{c.ry0}}" r="3" stroke-width="1.5" style="fill:var(--dot);stroke:var(--dot-ring)"></circle>
+                    </svg>
+                    <div style="position:absolute;left:8px;top:8px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:12px;letter-spacing:.12em;background:rgba(10,12,11,.8);color:#F2F5EE;border-radius:8px;padding:3px 8px">ROUTE SHARED</div>
+                  </sc-if>
+                  <sc-if value="{{ c.isStats }}" hint-placeholder-val="{{ false }}">
+                    <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px">
+                      <div style="font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:{{c.statSize}}px;line-height:.9;color:{{c.tcolor}}">{{c.stat}}</div>
+                      <div style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:12px;letter-spacing:.14em;color:var(--muted)">{{c.statLabel}}</div>
+                    </div>
+                  </sc-if>
+                </div>
+                <div style="padding:9px 12px 12px">
+                  <div style="font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:{{c.ts}}px;line-height:1;letter-spacing:.01em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{c.title}}</div>
+                  <sc-if value="{{ c.big }}" hint-placeholder-val="{{ false }}">
+                    <div style="font-size:13px;line-height:1.35;color:var(--text2);margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">{{c.desc}}</div>
+                  </sc-if>
+                  <div style="font-size:12px;color:var(--muted);margin-top:5px"><span style="color:{{c.tcolor}};font-weight:600">{{c.name}}</span> · {{c.km}} km</div>
+                </div>
+              </button>
+            </sc-for>
+          </div>
+        </div>
+        <div style="position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(transparent,var(--bg));opacity:.85;pointer-events:none"></div>
+        <div style="position:absolute;right:12px;top:12px;width:{{mm.w}}px;height:{{mm.h}}px;border:1px solid var(--line);border-radius:6px;background:var(--surface);opacity:.92;pointer-events:none" aria-hidden="true">
+          <div style="position:absolute;left:{{mm.vx}}px;top:{{mm.vy}}px;width:{{mm.vw}}px;height:{{mm.vh}}px;border:1.5px solid var(--accent);border-radius:3px"></div>
+        </div>
+      </div>
+    </sc-if>
+
+    <sc-if value="{{ isL }}" hint-placeholder-val="{{ false }}">
+      <div class="vL scroll" style="position:absolute;inset:0;overflow-y:auto;overflow-x:hidden;padding:16px 16px 100px;display:flex;flex-direction:column;gap:16px">
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="3">
+          <div style="flex-shrink:0;background:var(--surface);border:1px solid var(--line);border-radius:20px;padding:14px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;align-items:center;gap:10px">
+              <div style="width:36px;height:36px;border-radius:50%;background:{{r.fill}};color:var(--on-accent);display:flex;align-items:center;justify-content:center;font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:20px;text-transform:uppercase">{{r.initial}}</div>
+              <div style="flex:1;min-width:0">
+                <div style="font-weight:600;font-size:16px">{{r.name}}</div>
+                <div style="font-size:13px;color:var(--muted)">{{r.place}} · today</div>
+              </div>
+            </div>
+            <div>
+              <div style="font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:28px;line-height:1;letter-spacing:.01em">{{r.title}}</div>
+              <div style="font-size:14px;line-height:1.4;color:var(--text2);margin-top:5px">{{r.desc}}</div>
+            </div>
+            <div style="position:relative;height:200px;border-radius:14px;overflow:hidden;background:var(--map)" aria-hidden="true">
+              <sc-if value="{{ r.isCells }}" hint-placeholder-val="{{ true }}">
+                <svg viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid meet" style="position:absolute;inset:0;width:100%;height:100%">
+                  <path d="{{r.d3}}" fill="none" stroke-width=".5" stroke-dasharray="1.6 1.6" style="stroke:var(--hid-line)"></path>
+                  <path d="{{r.d2}}" fill-opacity=".4" style="fill:{{r.fill}}"></path>
+                  <path d="{{r.d}}" style="fill:{{r.fill}}"></path>
+                </svg>
+              </sc-if>
+              <sc-if value="{{ r.isScene }}" hint-placeholder-val="{{ false }}">
+                <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%">
+                  <rect width="100" height="100" fill="{{r.sky}}"></rect>
+                  <circle cx="{{r.sunX}}" cy="{{r.sunY}}" r="9" fill="{{r.sun}}"></circle>
+                  <path d="{{r.hills1}}" fill="{{r.h1}}"></path>
+                  <path d="{{r.hills2}}" fill="{{r.h2}}"></path>
+                </svg>
+              </sc-if>
+              <sc-if value="{{ r.isVideo }}" hint-placeholder-val="{{ false }}">
+                <div style="position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:rgba(10,12,11,.74);display:flex;align-items:center;justify-content:center">
+                  <svg width="22" height="22" viewBox="0 0 24 24" fill="#F2F5EE"><path d="M7 4l13 8-13 8z"></path></svg>
+                </div>
+                <div style="position:absolute;right:10px;bottom:10px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;letter-spacing:.06em;background:rgba(10,12,11,.8);color:#F2F5EE;border-radius:8px;padding:3px 8px">{{r.dur}}</div>
+              </sc-if>
+              <sc-if value="{{ r.isRoute }}" hint-placeholder-val="{{ false }}">
+                <svg viewBox="-50 -50 100 100" preserveAspectRatio="xMidYMid slice" style="position:absolute;inset:0;width:100%;height:100%">
+                  <path d="M-50 -25H50M-50 0H50M-50 25H50M-25 -50V50M0 -50V50M25 -50V50" stroke-width=".6" fill="none" style="stroke:var(--road)"></path>
+                  <path d="{{r.routeD}}" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" style="stroke:{{r.fill}}"></path>
+                  <circle cx="{{r.rx0}}" cy="{{r.ry0}}" r="2.4" stroke-width="1.2" style="fill:var(--dot);stroke:var(--dot-ring)"></circle>
+                </svg>
+                <div style="position:absolute;left:10px;top:10px;font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:13px;letter-spacing:.12em;background:rgba(10,12,11,.8);color:#F2F5EE;border-radius:8px;padding:3px 8px">ROUTE SHARED</div>
+              </sc-if>
+              <sc-if value="{{ r.isStats }}" hint-placeholder-val="{{ false }}">
+                <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px">
+                  <div style="font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:80px;line-height:.9;color:{{r.tcolor}}">{{r.stat}}</div>
+                  <div style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;letter-spacing:.14em;color:var(--muted)">{{r.statLabel}}</div>
+                </div>
+              </sc-if>
+            </div>
+            <div style="display:flex;align-items:flex-end;gap:22px">
+              <div>
+                <div style="font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:32px;line-height:.9">{{r.km}}</div>
+                <div style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:13px;letter-spacing:.14em;color:var(--muted);margin-top:3px">KM</div>
+              </div>
+              <div>
+                <div style="font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:32px;line-height:.9">{{r.cells}}</div>
+                <div style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:13px;letter-spacing:.14em;color:var(--muted);margin-top:3px">CELLS</div>
+              </div>
+              <div style="flex:1;text-align:right;font-size:13px;font-weight:600;color:{{r.tcolor}}">{{r.line}}</div>
+            </div>
+            <div style="display:flex;gap:8px">
+              <button style="flex:1;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--raised);color:var(--text);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z"></path></svg>Kudos
+              </button>
+              <button style="flex:1;height:44px;border-radius:14px;border:1px solid var(--line);background:var(--raised);color:var(--text);font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:8px">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a8 8 0 0 1-11.5 7.2L3 21l1.8-6.5A8 8 0 1 1 21 12z"></path></svg>Comment
+              </button>
+            </div>
+          </div>
+        </sc-for>
+      </div>
+    </sc-if>
+
+    <div style="position:absolute;left:0;right:0;bottom:112px;display:flex;justify-content:center;pointer-events:none">
+      <div style="display:flex;background:var(--surface);border:1px solid var(--line);border-radius:26px;padding:3px;pointer-events:auto;box-shadow:0 8px 24px rgba(0,0,0,.35)">
+        <button onClick="{{ goD }}" aria-pressed="{{ isD }}" style="height:44px;padding:0 20px;border-radius:22px;border:0;background:{{dBg}};color:{{dFg}};font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;letter-spacing:.12em;display:flex;align-items:center;gap:8px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="3" y="3" width="7" height="9" rx="1.5"></rect><rect x="14" y="3" width="7" height="6" rx="1.5"></rect><rect x="3" y="15" width="7" height="6" rx="1.5"></rect><rect x="14" y="12" width="7" height="9" rx="1.5"></rect></svg>DISCOVER
+        </button>
+        <button onClick="{{ goL }}" aria-pressed="{{ isL }}" style="height:44px;padding:0 20px;border-radius:22px;border:0;background:{{lBg}};color:{{lFg}};font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:16px;letter-spacing:.12em;display:flex;align-items:center;gap:8px">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="4" y="3" width="16" height="8" rx="1.5"></rect><rect x="4" y="14" width="16" height="7" rx="1.5"></rect></svg>LIST
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div style="position:absolute;left:0;bottom:0;width:390px"><dc-import name="Dock" active="feed" theme="{{theme}}" hint-size="390px,116px"></dc-import></div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["night","tartan","dawn","trail"],"default":"night","section":"Theme"},"$preview":{"width":390,"height":844}}'>
+class Component extends DCLogic {
+  state = { mode: 'discover', sx: 0, sy: 0 };
+
+  cards() {
+    if (this._cards) return this._cards;
+    const NAMES = ['Asha','Rohan','Meera','Kabir','Tara','Dev','Ira','Isha','Nikhil','Zoya'];
+    const PLACES = ['Indiranagar','Cubbon Park','Koramangala','Lalbagh','HSR Layout','Ulsoor Lake','Jayanagar','Whitefield','Sankey Tank','Malleshwaram','Bellandur','Hebbal','Basavanagudi','Yelahanka','JP Nagar','Domlur','Frazer Town','Sadashivanagar'];
+    // Packed mosaic on a grid of 120 px wide, 150 px high units (x, y, w, h in units).
+    const U = [
+      [0,0,2,2],[0,2,2,3],[0,5,2,2],[0,7,2,2],
+      [2,0,3,3],[2,3,2,2],[4,3,1,2],[2,5,3,2],[2,7,3,2],
+      [5,0,2,3],[7,0,1,3],[5,3,3,2],[5,5,1,2],[6,5,2,2],[5,7,3,2]
+    ];
+    const G = 3;
+    // The 8 x 9 mosaic repeats 2 x 2, so there is feed on every side of the centre tile.
+    const R = [];
+    [0, 1].forEach((oy) => [0, 1].forEach((ox) => U.forEach(([ux, uy, uw, uh]) =>
+      R.push([(ux + ox * 8) * 120 + G, (uy + oy * 9) * 150 + G, uw * 120 - 2 * G, uh * 150 - 2 * G]))));
+    const hex = (seed, n) => {
+      let s = seed * 7919 + 13;
+      const rnd = () => { s = (s * 9301 + 49297) % 233280; return s / 233280; };
+      const dirs = [[1,0],[1,-1],[0,-1],[-1,0],[-1,1],[0,1]];
+      const keys = new Set(['0,0']);
+      const arr = [[0,0]];
+      while (arr.length < n) {
+        const b = arr[Math.floor(rnd() * arr.length)];
+        const d = dirs[Math.floor(rnd() * 6)];
+        const q = b[0] + d[0], r = b[1] + d[1], k = q + ',' + r;
+        if (!keys.has(k)) { keys.add(k); arr.push([q, r]); }
+      }
+      const ring = [];
+      const rk = new Set();
+      arr.forEach(([q, r]) => dirs.forEach(([a, b]) => {
+        const k = (q + a) + ',' + (r + b);
+        if (!keys.has(k) && !rk.has(k)) { rk.add(k); ring.push([q + a, r + b]); }
+      }));
+      const toPx = ([q, r]) => [Math.sqrt(3) * (q + r / 2), 1.5 * r];
+      const P = arr.map(toPx), Q = ring.map(toPx);
+      const cx = P.reduce((a, p) => a + p[0], 0) / P.length;
+      const cy = P.reduce((a, p) => a + p[1], 0) / P.length;
+      const all = P.concat(Q).map(p => [p[0] - cx, p[1] - cy]);
+      const ext = Math.max.apply(null, all.map(p => Math.max(Math.abs(p[0]), Math.abs(p[1])))) + 1;
+      const k = Math.min(11, 47 / ext);
+      const path = (pts) => pts.map(([x, y]) => {
+        let d = '';
+        for (let i = 0; i < 6; i++) {
+          const a = Math.PI / 180 * (60 * i - 30);
+          d += (i ? 'L' : 'M') + (x * k + k * 0.92 * Math.cos(a)).toFixed(1) + ' ' + (y * k + k * 0.92 * Math.sin(a)).toFixed(1);
+        }
+        return d + 'Z';
+      }).join('');
+      const mine = P.map(p => [p[0] - cx, p[1] - cy]);
+      const cut = Math.ceil(mine.length * 0.65);
+      const rings = Q.map(p => [p[0] - cx, p[1] - cy]);
+      return { d: path(mine.slice(0, cut)), d2: path(mine.slice(cut)), d3: path(rings) };
+    };
+    this._cards = R.map((rc, i) => {
+      const [x, y, w, h] = rc;
+      const n = Math.min(26, Math.round(w * h / 4200) + 4);
+      const a = 3 + (i * 5) % 9;
+      const kind = i % 6;
+      const mine = i % 5 === 0;
+      const other = NAMES[(i * 3) % 10];
+      const line = [
+        'Took ' + a + ' cells from ' + NAMES[(i + 3) % 10],
+        'Closed a loop',
+        (i % 5 + 3) + '-day streak',
+        'New 5K best',
+        'Took back ' + a + ' cells',
+        'First run in this area'
+      ][kind];
+      const name = mine ? 'You' : other;
+      return Object.assign({
+        i, x, y, w, h, big: w >= 200,
+        name, initial: name.charAt(0), place: PLACES[(i * 5) % 18],
+        km: (3 + ((i * 37) % 90) / 10).toFixed(1), cells: n, line,
+        fill: mine ? 'var(--accent)' : 'var(--rival)',
+        tcolor: mine ? 'var(--accent-text)' : 'var(--text2)'
+      }, hex(i + 1, n), this.media(i, w));
+    });
+    return this._cards;
+  }
+
+  // What each tile shows: territory, photo, video, shared route or a stats card, with a title and description.
+  media(i, w) {
+    const TYPES = ['cells', 'photo', 'route', 'stats', 'video', 'cells', 'photo', 'stats', 'route', 'video'];
+    const type = TYPES[(i * 3) % 10];
+    const T = {
+      cells: [['Took back Koramangala', 'Three cells back from the rival who held them all week.'], ['Closed the Cubbon loop', 'First full loop of the park, six new cells.'], ['Six new cells before work', 'Short and fast, cut through Indiranagar.']],
+      photo: [['Sunrise at Lalbagh', 'Worth the 5:30 alarm. The glass house was empty.'], ['Post-run filter coffee', 'Earned it. Same place, third week running.'], ['Fog over Sankey Tank', 'Could not see the far bank. Ran anyway.']],
+      video: [['Last 200 m, all out', 'Sprint finish after a long Sunday run.'], ['Stairs at Basavanagudi', 'Twelve rounds, legs gone by round eight.'], ['Hill repeat day 3', 'Same slope, a little less suffering.']],
+      route: [['Ulsoor lake loop', 'Easy pace, one lap and a bit. Route shared by choice.'], ['Cubbon to Lalbagh', 'Quiet roads before the traffic woke up.'], ['Easy 8 around Hebbal', 'Flat and fast. A good loop for new runners.']],
+      stats: [['Fastest 5K yet', 'Beat the old best by 40 seconds.'], ['Long run done', 'Slow, steady, and no walking breaks.'], ['Six days in a row', 'Rest days counted, streak still alive.']]
+    };
+    const k = Math.floor(i / 3) % 3;
+    const t = T[type][k];
+    const S = [['#F4B183', '#7A4A6B', '#3B2A52', '#FFD27A'], ['#9BD1F5', '#3E7C6B', '#244E45', '#FFF1B8'], ['#B7C4D1', '#586A7A', '#38485A', '#E8EEF4']][i % 3];
+    const a = 62 + (i * 7) % 12, a2 = a + 14;
+    const sd = i * 1.7, pts = [];
+    for (let j = 0; j < 36; j++) {
+      const th = j / 36 * Math.PI * 2;
+      const rr = 24 + 9 * Math.sin(2 * th + sd) + 5 * Math.cos(3 * th + sd * 2);
+      pts.push([+(rr * Math.cos(th) * 1.25).toFixed(1), +(rr * Math.sin(th) * 0.95).toFixed(1)]);
+    }
+    return {
+      type, title: t[0], desc: t[1], ts: w >= 200 ? 26 : 19,
+      isCells: type === 'cells', isScene: type === 'photo' || type === 'video', isVideo: type === 'video',
+      isRoute: type === 'route', isStats: type === 'stats',
+      sky: S[0], h1: S[1], h2: S[2], sun: S[3], sunX: 20 + (i * 13) % 60, sunY: 24 + (i % 4) * 5,
+      hills1: 'M0 ' + a + ' Q28 ' + (a - 16) + ' 52 ' + (a - 2) + ' T100 ' + (a - 8) + ' V100 H0Z',
+      hills2: 'M0 ' + a2 + ' Q30 ' + (a2 - 10) + ' 58 ' + a2 + ' T100 ' + (a2 - 6) + ' V100 H0Z',
+      dur: '0:' + (14 + (i * 7) % 40),
+      routeD: 'M' + pts.map(p => p[0] + ' ' + p[1]).join('L') + 'Z', rx0: pts[0][0], ry0: pts[0][1],
+      stat: ['4:58', '12.4', '6'][k], statLabel: ['MIN / KM · 5K', 'KM · LONG RUN', 'DAY STREAK'][k], statSize: w >= 200 ? 60 : 40
+    };
+  }
+
+  renderVals() {
+    const { mode, sx, sy } = this.state;
+    const cards = this.cards();
+    const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+    const vx = sx + 195, vy = sy + 391;
+    const setMode = (m) => this.setState({ mode: m });
+    const tiles = cards.map((c) => {
+      const dx = c.x + c.w / 2 - vx, dy = c.y + c.h / 2 - vy;
+      const dist = Math.sqrt(dx * dx + dy * dy);
+      const ry = clamp(-dx / 60, -6, 6), rx = clamp(dy / 90, -4, 4);
+      const op = 1 - Math.min(dist / 1900, 0.35);
+      return Object.assign({}, c, {
+        tf: 'perspective(800px) rotateY(' + ry.toFixed(1) + 'deg) rotateX(' + rx.toFixed(1) + 'deg)',
+        op: op.toFixed(2),
+        aria: c.title + ' by ' + c.name + ', ' + c.km + ' kilometres. Open in list.',
+        open: () => setMode('list')
+      });
+    });
+    const isD = mode === 'discover';
+    const FW = 1920, FH = 2700, MW = 58, MH = Math.round(58 * FH / FW);
+    return {
+      theme: this.props.theme ?? 'night',
+      tiles, rows: cards, isD, isL: !isD,
+      goD: () => setMode('discover'), goL: () => setMode('list'),
+      dBg: isD ? 'var(--accent)' : 'transparent', dFg: isD ? 'var(--on-accent)' : 'var(--text)',
+      lBg: !isD ? 'var(--accent)' : 'transparent', lFg: !isD ? 'var(--on-accent)' : 'var(--text)',
+      // Opens centred on the tile nearest the middle of the field.
+      scrollRef: (el) => {
+        this._el = el;
+        if (!el) return;
+        const mid = cards.reduce((b, c) => {
+          const d = Math.hypot(c.x + c.w / 2 - FW / 2, c.y + c.h / 2 - FH / 2);
+          return d < b.d ? { d, c } : b;
+        }, { d: 1e9, c: cards[0] }).c;
+        requestAnimationFrame(() => {
+          el.scrollLeft = mid.x + mid.w / 2 - el.clientWidth / 2;
+          el.scrollTop = mid.y + mid.h / 2 - el.clientHeight / 2;
+        });
+      },
+      // After a drag stops, the nearest tile glides to the centre of the screen.
+      onScroll: (e) => {
+        const t = e.target;
+        this.setState({ sx: t.scrollLeft, sy: t.scrollTop });
+        clearTimeout(this._snap);
+        this._snap = setTimeout(() => {
+          const cxv = t.scrollLeft + t.clientWidth / 2, cyv = t.scrollTop + t.clientHeight / 2;
+          const near = cards.reduce((b, c) => {
+            const d = Math.hypot(c.x + c.w / 2 - cxv, c.y + c.h / 2 - cyv);
+            return d < b.d ? { d, c } : b;
+          }, { d: 1e9, c: cards[0] }).c;
+          const left = Math.max(0, Math.min(FW - t.clientWidth, near.x + near.w / 2 - t.clientWidth / 2));
+          const top = Math.max(0, Math.min(FH - t.clientHeight, near.y + near.h / 2 - t.clientHeight / 2));
+          if (Math.abs(left - t.scrollLeft) > 2 || Math.abs(top - t.scrollTop) > 2) t.scrollTo({ left, top, behavior: 'smooth' });
+        }, 140);
+      },
+      onWheel: (e) => {
+        if (!e.ctrlKey) return;
+        try { e.preventDefault(); } catch (err) {}
+        const now = Date.now();
+        if (this._wt && now - this._wt < 450) return;
+        this._wt = now;
+        setMode(e.deltaY < 0 ? 'discover' : 'list');
+      },
+      mm: {
+        w: MW, h: MH,
+        vx: Math.round(sx / FW * MW), vy: Math.round(sy / FH * MH),
+        vw: Math.round(390 / FW * MW), vh: Math.round(782 / FH * MH)
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

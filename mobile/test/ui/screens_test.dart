@@ -8,7 +8,7 @@ import 'package:looprun/data/models/models.dart';
 import 'package:looprun/data/upload/upload_queue.dart';
 import 'package:looprun/domain/recorder/run_recorder.dart';
 import 'package:looprun/ui/core/theme_view_model.dart';
-import 'package:looprun/ui/core/widgets.dart';
+import 'package:looprun/ui/core/dock.dart';
 import 'package:looprun/ui/leaderboard/leaderboard_screen.dart';
 import 'package:looprun/ui/map/map_screen.dart';
 import 'package:looprun/ui/map/map_view_model.dart';
@@ -33,17 +33,46 @@ Leaderboard _board() => const Leaderboard(
     );
 
 void main() {
-  group('lane bar', () {
-    testWidgets('shows three numbered lanes and marks the active one', (tester) async {
+  group('dock', () {
+    testWidgets('four tabs around the RUN hexagon; tabs and RUN answer taps', (tester) async {
       final h = Harness();
       var picked = -1;
-      await pumpScreen(tester, h, LaneNav(current: 1, onSelect: (i) => picked = i));
-      expect(find.text('MAP'), findsOneWidget);
-      expect(find.text('BOARD'), findsOneWidget);
-      expect(find.text('YOU'), findsOneWidget);
-      expect(tester.getSize(find.byKey(const Key('lane_you'))).height, greaterThanOrEqualTo(48));
-      await tester.tap(find.byKey(const Key('lane_you')));
-      expect(picked, 2);
+      var runs = 0;
+      await pumpScreen(
+        tester,
+        h,
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: LrDock(current: 1, onSelect: (i) => picked = i, onRun: () => runs++),
+        ),
+      );
+      for (final t in ['MAP', 'FEED', 'BOARD', 'YOU']) {
+        expect(find.text(t), findsOneWidget);
+      }
+      expect(find.text('RUN'), findsOneWidget);
+      expect(tester.getSize(find.byKey(const Key('dock_you'))).height, greaterThanOrEqualTo(48));
+      expect(tester.getSize(find.byKey(const Key('start_run_button'))).width, greaterThanOrEqualTo(48));
+      await tester.tap(find.byKey(const Key('dock_you')));
+      expect(picked, 3);
+      await tester.tap(find.byKey(const Key('start_run_button')));
+      expect(runs, 1);
+      // The ring repeats forever; stop it before the test ends.
+      await tester.pumpWidget(const SizedBox());
+    });
+
+    testWidgets('a run in progress turns RUN into LIVE', (tester) async {
+      final h = Harness();
+      await pumpScreen(
+        tester,
+        h,
+        Align(
+          alignment: Alignment.bottomCenter,
+          child: LrDock(current: 0, onSelect: (_) {}, onRun: () {}, runActive: true),
+        ),
+      );
+      expect(find.text('LIVE'), findsOneWidget);
+      expect(find.bySemanticsLabel('Back to your run'), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
     });
   });
 
@@ -62,6 +91,7 @@ void main() {
       expect(find.text('128'), findsOneWidget);
       expect(find.text('#3'), findsOneWidget);
       expect(find.text('YOUR RANK'), findsOneWidget);
+      expect(find.byKey(const Key('looprun_logo')), findsOneWidget, reason: 'the app icon mark heads the map');
       expect(find.text('THIS WEEK'), findsNothing);
       expect(find.byKey(const Key('fading_notice')), findsNothing, reason: 'no cells loaded yet');
 
@@ -70,8 +100,7 @@ void main() {
       expect(find.text('2 cells are fading'), findsOneWidget);
       expect(find.text('Run through them again to hold them'), findsOneWidget);
       expect(find.textContaining('days'), findsNothing, reason: 'no invented day counts');
-      expect(find.text('START RUN'), findsOneWidget);
-      expect(find.text('ON YOUR MARKS'), findsOneWidget);
+      expect(find.text('START RUN'), findsNothing, reason: 'the RUN button lives in the dock now');
     });
 
     testWidgets('no fading notice when nothing fades; a failed load offers a retry', (tester) async {
@@ -337,6 +366,40 @@ void main() {
       await pumpABit(tester, 10);
       expect(c.read(runViewModelProvider).finishedRunId, isNotNull);
       expect(find.byKey(const Key('save_failed')), findsNothing);
+    });
+
+    testWidgets('the full map shows the same numbers and controls, and switches back', (tester) async {
+      final h = Harness();
+      final c = await pumpScreen(tester, h, const RunScreen());
+      unawaited(c.read(runViewModelProvider.notifier).start());
+      await pumpABit(tester);
+      h.location.emit(const GeoFix(lat: 50.0, lng: 8.7, t: 1, acc: 6));
+      h.location.emit(const GeoFix(lat: 50.003, lng: 8.7, t: 2, acc: 6));
+      await pumpABit(tester);
+
+      expect(tester.getSize(find.byKey(const Key('run_map_button'))).height, greaterThanOrEqualTo(48));
+      await tester.tap(find.byKey(const Key('run_map_button')));
+      await pumpABit(tester);
+      expect(find.byKey(const Key('run_map_view')), findsOneWidget);
+      expect(find.byKey(const Key('run_map_time')), findsOneWidget);
+      expect(find.text('RECORDING'), findsOneWidget);
+      expect(find.text('GPS ±6 m'), findsOneWidget);
+      expect(find.textContaining('to close the loop'), findsOneWidget);
+      expect(find.text('FINISH RUN'), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('pause_run_button')));
+      await pumpABit(tester);
+      expect(find.text('PAUSED'), findsOneWidget, reason: 'the controls work on the map too');
+      expect(find.byKey(const Key('run_map_view')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('run_stats_button')));
+      await pumpABit(tester);
+      expect(find.byKey(const Key('run_map_view')), findsNothing);
+      expect(find.byKey(const Key('loop_picture')), findsOneWidget);
+
+      await tester.tap(find.byKey(const Key('stop_run_button')));
+      await pumpABit(tester, 10);
+      expect(c.read(runViewModelProvider).status, RecorderStatus.finished);
     });
 
     testWidgets('without a run the screen explains and leads back', (tester) async {

@@ -48,3 +48,13 @@ class FeedViewModel extends PagedViewModel<RunCard> {
 
 final feedViewModelProvider =
     NotifierProvider.autoDispose<FeedViewModel, PagedState<RunCard>>(FeedViewModel.new);
+
+/// The Discover wall: the feed plus runs their owners shared with everybody (GET /feed/discover).
+class DiscoverViewModel extends FeedViewModel {
+  @override
+  Future<PagedResult<RunCard>> fetch(String? cursor) =>
+      ref.read(feedRepositoryProvider).discover(cursor: cursor);
+}
+
+final discoverViewModelProvider =
+    NotifierProvider.autoDispose<DiscoverViewModel, PagedState<RunCard>>(DiscoverViewModel.new);

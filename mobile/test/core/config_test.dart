@@ -102,7 +102,7 @@ void main() {
   group('themes', () {
     test('every token of every theme equals the CSS of every mockup (docs/design)', () {
       final files = Directory('../docs/design').listSync().whereType<File>().where((f) => f.path.endsWith('.dc.html'));
-      expect(files.length, 7);
+      expect(files.length, 17);
       for (final file in files) {
         final css = parseThemeCss(file.readAsStringSync());
         expect(css.keys.toSet(), {'night', 'tartan', 'dawn', 'trail'}, reason: file.path);

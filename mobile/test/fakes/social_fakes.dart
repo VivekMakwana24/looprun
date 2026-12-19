@@ -127,6 +127,54 @@ mixin FakeSocialApi implements SocialApi {
     return pageOf(feedPages, cursor);
   }
 
+  /// Null: Discover answers with [feedPages] (most tests need no difference).
+  List<PagedResult<RunCard>>? discoverPages;
+  final List<(String, RunUpdate)> runUpdates = [];
+  final Map<String, List<(double, double)>> routes = {};
+
+  @override
+  Future<PagedResult<RunCard>> discover({String? cursor, int limit = 20}) async {
+    _hit('discover');
+    return pageOf(discoverPages ?? feedPages, cursor);
+  }
+
+  @override
+  Future<RunCard> updateRun(String runId, RunUpdate update) async {
+    _hit('updateRun:$runId');
+    runUpdates.add((runId, update));
+    RunCard? found;
+    for (final page in [...historyPages, ...feedPages]) {
+      for (final c in page.items) {
+        if (c.id == runId) found = c;
+      }
+    }
+    final c = found ?? RunCard(id: runId, user: me, startedAt: 0);
+    return RunCard(
+      id: c.id,
+      user: c.user,
+      startedAt: c.startedAt,
+      distanceM: c.distanceM,
+      movingSeconds: c.movingSeconds,
+      paceSecPerKm: c.paceSecPerKm,
+      cellsClaimed: c.cellsClaimed,
+      status: c.status,
+      shape: c.shape,
+      title: update.title == null ? c.title : (update.title!.isEmpty ? null : update.title),
+      description:
+          update.description == null ? c.description : (update.description!.isEmpty ? null : update.description),
+      visibility: update.visibility ?? c.visibility,
+      routeShared: update.routeShared ?? c.routeShared,
+    );
+  }
+
+  @override
+  Future<List<(double, double)>> runRoute(String runId) async {
+    _hit('runRoute:$runId');
+    final r = routes[runId];
+    if (r == null) throw const ApiException(404, 'not found', code: 'not_found');
+    return r;
+  }
+
   @override
   Future<PagedResult<RunCard>> runHistory({String? cursor, int limit = 20, String? status}) async {
     _hit('runHistory');

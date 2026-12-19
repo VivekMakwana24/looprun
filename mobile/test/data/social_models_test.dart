@@ -23,6 +23,32 @@ void main() {
     expect(c.commentCount, 1);
     expect(c.isAccepted, isTrue);
 
+    expect(c.title, isNull);
+    expect(c.shape, isEmpty);
+    expect(c.visibility, RunVisibility.followers);
+    expect(c.routeShared, isFalse);
+
+    final v2 = RunCard.fromJson({
+      ...cardJson('r3'),
+      'title': 'Canal loop',
+      'description': '  ',
+      'shape': [
+        [0, 0],
+        [1, 0],
+        [2],
+        'x',
+      ],
+      'visibility': 'private',
+      'route_shared': true,
+    });
+    expect(v2.title, 'Canal loop');
+    expect(v2.description, isNull, reason: 'blank text counts as none');
+    expect(v2.shape, [(0, 0), (1, 0)]);
+    expect(v2.isPrivate, isTrue);
+    expect(v2.routeShared, isTrue);
+    expect(RunCard.fromJson({...cardJson('r4'), 'visibility': 'weird'}).visibility, RunVisibility.followers);
+    expect(v2.copyWith(kudosCount: 9).title, 'Canal loop');
+
     final bare = RunCard.fromJson({'id': 'r2', 'user': {'id': 'u', 'name': 'N'}, 'started_at': 5, 'status': 'processing'});
     expect(bare.distanceM, isNull);
     expect(bare.movingSeconds, isNull);

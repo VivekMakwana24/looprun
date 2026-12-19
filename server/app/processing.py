@@ -17,6 +17,7 @@ from typing import Any
 from pymongo.errors import DuplicateKeyError
 
 from . import engine_adapter as eng
+from . import runview
 from .cellview import _users_in_neighbourhoods, change_fields
 from .errors import RETRYABLE, LockTimeout
 from .events import publish_changes, publish_user_deleted
@@ -85,6 +86,7 @@ async def _process(res: Resources, run: dict) -> None:
     if fx is None:
         raise ValueError("run has no stored fixes")
     processed = eng.process_run(fx["fixes"])
+    route = runview.route_from_fixes(fx["fixes"]) if processed.status == "accepted" else None
 
     claimed = taken = 0
     changes: list[dict] = []
@@ -92,12 +94,12 @@ async def _process(res: Resources, run: dict) -> None:
     if processed.cells and credit > 0:  # zero credit would only refresh the grace period for free
         # the run is finished (and its plan deleted) inside the lock, so a second worker holding the same run
         # can never plan it again after the first one is done
-        claim = await _claim_cells(res, run, processed, credit)
+        claim = await _claim_cells(res, run, processed, credit, route)
         if claim["skipped"]:
             return
         claimed, taken, changes = claim["claimed"], claim["taken"], claim["changes"]
     else:
-        await _finish(res, run_id, processed, 0, 0, [])
+        await _finish(res, run_id, processed, 0, 0, [], route)
     await publish_changes(res.redis, changes)
     log.info(
         "run_processed",
@@ -119,6 +121,7 @@ async def _finish(
     claimed: int,
     taken: int,
     claimed_cells: list[str] | None = None,
+    route: list[list[float]] | None = None,
 ) -> None:
     """Write the result into the run, drop or age the raw GPS, and delete the claim plan (it names other users)."""
     db = res.db
@@ -137,6 +140,9 @@ async def _finish(
     }
     if status == "accepted" and claimed_cells is not None:
         update["claimed_cells"] = claimed_cells  # only accepted runs; never sent to clients (feed card rules)
+    if status == "accepted" and route is not None:
+        # design v2 (WP4): kept only so the owner can choose to share it; served trimmed and only when shared
+        update["route"] = route
     await db.runs.update_one({"_id": run_id}, {"$set": update})
     if status == "accepted":
         await db.run_fixes.delete_one({"_id": run_id})  # clean runs: raw GPS goes at once
@@ -147,7 +153,9 @@ async def _finish(
     await db.run_claims.delete_one({"_id": run_id})
 
 
-async def _claim_cells(res: Resources, run: dict, processed: eng.ProcessedRun, credit: float) -> dict:
+async def _claim_cells(
+    res: Resources, run: dict, processed: eng.ProcessedRun, credit: float, route: list[list[float]] | None = None
+) -> dict:
     s = res.settings
     # Lock order: the user's lock first (serialises with that user's account deletion), then one lock per H3
     # resolution-5 region of the claimed cells, sorted. Runs in different regions do not wait for each other.
@@ -180,7 +188,7 @@ async def _claim_cells(res: Resources, run: dict, processed: eng.ProcessedRun, c
         # one "cells taken" notification per victim, written inside the lock and before the run is finished (a crash
         # after _finish would lose it); idempotent, so a redelivery repeats it harmlessly
         await notify_cells_taken(res, run["_id"], plan["user_id"])
-        await _finish(res, run["_id"], processed, plan["claimed"], plan["taken"], plan.get("claimed_cells"))
+        await _finish(res, run["_id"], processed, plan["claimed"], plan["taken"], plan.get("claimed_cells"), route)
         return {"skipped": False, "claimed": plan["claimed"], "taken": plan["taken"], "changes": plan["changes"]}
 
 
