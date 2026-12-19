@@ -114,6 +114,7 @@ def test_card_fields_and_never_present_keys(client):
     assert set(card) == {
         "id", "user", "started_at", "distance_m", "moving_seconds", "pace_s_per_km", "cells_claimed", "cells_taken",
         "taken_from", "taken_from_hidden", "loop_count", "kudos_count", "kudos_by_me", "comment_count", "status",
+        "title", "description", "shape", "visibility", "route_shared",  # design v2; shape is relative offsets only
     }  # fmt: skip
     assert card["id"] == rid and card["user"] == {"id": uid(b), "name": "bob"} and card["status"] == "accepted"
     assert card["pace_s_per_km"] == 1500 / 5.0 and card["loop_count"] == 1 and card["cells_claimed"] == 2

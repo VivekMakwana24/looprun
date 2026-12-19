@@ -210,6 +210,28 @@ class RunCard(BaseModel):
     kudos_by_me: bool = False
     comment_count: int = 0
     status: Literal["processing", "accepted", "pending_review", "rejected"]
+    # Design v2 (docs/design/README.md WP3, WP4). Still no GPS: `shape` is relative axial offsets only.
+    title: str | None = None
+    description: str | None = None
+    shape: list[list[int]] = []
+    visibility: Literal["private", "followers", "public"] = "followers"
+    route_shared: bool = False
+
+
+class RunUpdate(BaseModel):
+    """PATCH /runs/{id}: any subset. Length and words of title and description are checked in the route (422
+    bad_text); these bounds only cap the input size. An empty string clears title or description."""
+
+    title: str | None = Field(default=None, max_length=1000)
+    description: str | None = Field(default=None, max_length=2000)
+    visibility: Literal["private", "followers", "public"] | None = None
+    route_shared: bool | None = None
+
+
+class RouteOut(BaseModel):
+    """A shared route: [lat, lng] points, first and last 200 m removed, nothing inside the owner's home zones."""
+
+    points: list[list[float]]
 
 
 class RunPage(BaseModel):

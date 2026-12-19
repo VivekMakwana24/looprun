@@ -90,6 +90,47 @@ paths:
         "403": {description: The account is being deleted; every route except DELETE /me refuses it}
         "404": {description: Unknown run or not yours}
         "422": {description: The id is not a UUID}
+    patch:
+      summary: Name a run and choose who sees it (owner only; design v2)
+      description: >
+        Any subset of the fields. An empty title or description clears it. Making a private run visible again starts
+        the publish delay again from now, so an old run never appears all at once.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: "#/components/schemas/RunUpdate"}
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RunCard"}
+        "401": {description: Missing, invalid or expired token}
+        "403": {description: The account is being deleted; every route except DELETE /me refuses it}
+        "404": {description: Unknown run or not yours}
+        "422": {description: "Bad text (bad_text: too long or control characters; text_rejected: word filter) or bad field"}
+        "429": {description: "Rate limited: 30 edits per hour (Retry-After says how long to wait)"}
+  /runs/{id}/route:
+    get:
+      summary: The route of a run whose owner shared it (design v2)
+      description: >
+        Only for runs the caller may see (as GET /feed or GET /feed/discover) and whose owner turned route_shared on.
+        Simplified to 25 m, the first and last 200 m removed, and no point inside the owner's home zones. Not shared,
+        not visible and no kept route all give the same 404.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        "200":
+          content:
+            application/json:
+              schema: {$ref: "#/components/schemas/RouteOut"}
+        "401": {description: Missing, invalid or expired token}
+        "403": {description: The account is being deleted; every route except DELETE /me refuses it}
+        "404": {description: Not visible to the caller, or the route is not shared}
+        "422": {description: The id is not a UUID}
+        "429": {description: "Rate limited: 120 read requests per minute across all phase 1a read routes (Retry-After says how long to wait)"}
   /cells:
     get:
       summary: Claimed cells inside a bounding box
@@ -413,6 +454,26 @@ paths:
       description: >
         Others' runs appear only after the publish delay (own runs at once). Never contains GPS points, start or end
         points. Runs of the last 90 days only. Cards never include runs of blocked users or runs hidden by moderation.
+      parameters:
+        - {$ref: "#/components/parameters/Limit"}
+        - {$ref: "#/components/parameters/Cursor"}
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items: {type: array, items: {$ref: "#/components/schemas/RunCard"}}
+                  next_cursor: {type: string, nullable: true}
+        "422": {description: Bad limit or cursor}
+        "429": {description: "Rate limited: 120 read requests per minute across all phase 1a read routes (Retry-After says how long to wait)"}
+  /feed/discover:
+    get:
+      summary: The Discover wall (design v2)
+      description: >
+        Everything GET /feed shows, plus accepted runs whose owner set visibility public, newest first, after the
+        publish delay. Private runs never appear for anybody but their owner. Same card rules as GET /feed.
       parameters:
         - {$ref: "#/components/parameters/Limit"}
         - {$ref: "#/components/parameters/Cursor"}
@@ -782,6 +843,31 @@ components:
         kudos_by_me: {type: boolean}
         comment_count: {type: integer}
         status: {type: string, enum: [processing, accepted, pending_review, rejected], description: "Always present in GET /runs; in the feed always accepted"}
+        title: {type: string, nullable: true, maxLength: 60}
+        description: {type: string, nullable: true, maxLength: 200}
+        shape:
+          type: array
+          maxItems: 40
+          description: >
+            The claimed cells as axial hexagon offsets [q, r], shifted so the smallest q and r are 0. No position,
+            no cell ids; home-zone cells are left out for anybody but the owner.
+          items: {type: array, items: {type: integer}, minItems: 2, maxItems: 2}
+        visibility: {type: string, enum: [private, followers, public], description: "followers (default): the feed of followers; public: also the Discover wall of everybody; private: the owner only"}
+        route_shared: {type: boolean, description: "true when GET /runs/{id}/route answers"}
+    RunUpdate:
+      type: object
+      properties:
+        title: {type: string, description: "At most 60 characters after trimming; empty clears it"}
+        description: {type: string, description: "At most 200 characters after trimming; empty clears it"}
+        visibility: {type: string, enum: [private, followers, public]}
+        route_shared: {type: boolean}
+    RouteOut:
+      type: object
+      properties:
+        points:
+          type: array
+          description: "[lat, lng] pairs"
+          items: {type: array, items: {type: number}, minItems: 2, maxItems: 2}
     Comment:
       type: object
       properties:

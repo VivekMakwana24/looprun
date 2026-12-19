@@ -4,7 +4,7 @@ constant number of queries (users, blocks, battle events, kudos, comments), neve
 from __future__ import annotations
 
 from . import engine_adapter as eng
-from . import social
+from . import runview, social
 from .resources import Resources
 
 DAY_MS = 86_400_000
@@ -88,6 +88,7 @@ async def build_cards(res: Resources, viewer: str, runs: list[dict]) -> list[dic
         def in_zone(cell: str, zones: list = zones) -> bool:
             return bool(zones) and eng.in_home_zone(cell, zones)
 
+        shape_cells: list[str] = []
         if not accepted:
             claimed, taken_from, hidden = 0, {}, 0
         elif legacy:  # made before phase 1a: only the stored numbers, nobody is named
@@ -95,8 +96,10 @@ async def build_cards(res: Resources, viewer: str, runs: list[dict]) -> list[dic
         else:
             if own:
                 claimed = run.get("cells_claimed", len(run["claimed_cells"]))
+                shape_cells = list(run["claimed_cells"])
             else:  # home-zone cells are never counted for others
-                claimed = sum(1 for c in run["claimed_cells"] if not in_zone(c))
+                shape_cells = [c for c in run["claimed_cells"] if not in_zone(c)]
+                claimed = len(shape_cells)
                 evs = [ev for ev in evs if not in_zone(ev["cell"])]
             taken_from, hidden = {}, 0
             for ev in evs:
@@ -125,6 +128,11 @@ async def build_cards(res: Resources, viewer: str, runs: list[dict]) -> list[dic
                 "kudos_by_me": run["_id"] in mine,
                 "comment_count": sum(n for a, n in authors.get(run["_id"], {}).items() if a in users),
                 "status": run["status"],
+                "title": run.get("title") or None,
+                "description": run.get("description") or None,
+                "shape": runview.shape_of(shape_cells),
+                "visibility": runview.visibility_of(run),
+                "route_shared": bool(run.get("route_shared")) and accepted and bool(run.get("route")),
             }
         )
     return cards

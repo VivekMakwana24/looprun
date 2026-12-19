@@ -37,6 +37,9 @@ PHASE1A_OPS = {
     ("/users/{id}/block", "delete"),
     ("/me/blocks", "get"),
     ("/reports", "post"),  # new kinds and the 404
+    ("/feed/discover", "get"),  # design v2
+    ("/runs/{id}", "patch"),
+    ("/runs/{id}/route", "get"),
 }
 
 

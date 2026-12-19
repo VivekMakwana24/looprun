@@ -11,7 +11,7 @@ from typing import Any
 
 from fastapi import Depends, HTTPException
 
-from . import auth
+from . import auth, runview
 from . import engine_adapter as eng
 from .profanity import name_key  # noqa: F401 - re-exported
 from .ratelimit import hit_rate_limit
@@ -177,7 +177,7 @@ def list_item(user: dict, viewer: str, following: set[str], followers: set[str])
 
 # ---------------------------------------------------------------- runs
 def published(run: dict, viewer: str, now: int, delay_ms: int) -> bool:
-    return viewer == run["user_id"] or now >= run.get("processed_at", 0) + delay_ms
+    return viewer == run["user_id"] or now >= runview.visible_from(run) + delay_ms
 
 
 async def can_view_run(res: Resources, viewer: str, run: dict | None) -> bool:
@@ -193,7 +193,10 @@ async def can_view_run(res: Resources, viewer: str, run: dict | None) -> bool:
         return True
     if await blocked(res, viewer, owner) or "claimed_cells" not in run:
         return False
-    if await res.db.follows.find_one({"_id": f"{viewer}:{owner}"}, {"_id": 1}) is None:
+    vis = runview.visibility_of(run)
+    if vis == "private":  # design v2: only the owner
+        return False
+    if vis != "public" and await res.db.follows.find_one({"_id": f"{viewer}:{owner}"}, {"_id": 1}) is None:
         return False
     return published(run, viewer, res.clock(), res.settings.publish_delay_seconds * 1000)
 
