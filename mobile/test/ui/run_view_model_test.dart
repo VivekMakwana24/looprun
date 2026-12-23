@@ -44,7 +44,7 @@ void main() {
     expect(sub.read().status, RecorderStatus.recording);
 
     location.emit(const GeoFix(lat: 50.0, lng: 8.7, t: 1, acc: 5));
-    location.emit(const GeoFix(lat: 50.001, lng: 8.7, t: 2, acc: 5));
+    location.emit(const GeoFix(lat: 50.001, lng: 8.7, t: 60001, acc: 5));
     await settle();
     expect(sub.read().path.length, 2);
     expect(sub.read().distanceM, greaterThan(100));

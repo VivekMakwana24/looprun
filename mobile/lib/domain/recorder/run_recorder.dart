@@ -28,6 +28,8 @@ class RunRecorder {
     required int Function() nowMs,
     required String Function() newId,
     this.maxAccuracyForDistanceM = 50.0,
+    this.maxJumpSpeedMs = 12.5,
+    this.maxRejectedInARow = 5,
   })  : _nowMs = nowMs,
         _newId = newId;
 
@@ -36,6 +38,16 @@ class RunRecorder {
 
   /// Fixes less accurate than this are stored but do not add to the on-screen distance.
   final double maxAccuracyForDistanceM;
+
+  /// A fix this fast (m/s) away from the last used fix is a GPS glitch: no runner moves like that. It is
+  /// stored but neither counted nor drawn. Same limit as the server's "teleport" check.
+  final double maxJumpSpeedMs;
+
+  /// After this many glitches in a row the GPS has really moved on (or the last used fix was the glitch):
+  /// the next accurate fix becomes the new reference, without adding the jump to the distance.
+  final int maxRejectedInARow;
+  int _rejectedInARow = 0;
+  bool _lastFixUsed = false;
 
   RecorderStatus _status = RecorderStatus.idle;
   String? _runId;
@@ -53,6 +65,10 @@ class RunRecorder {
   int? get endedAt => _endedAt;
   double get distanceM => _distanceM;
   int get fixCount => _fixCount;
+
+  /// Whether the last fix given to [addFix] counted for the distance (accurate and not a jump). Only those
+  /// are drawn on the map.
+  bool get lastFixUsed => _lastFixUsed;
   bool get isActive => _status == RecorderStatus.recording || _status == RecorderStatus.paused;
 
   /// Time spent recording (paused time excluded).
@@ -124,19 +140,34 @@ class RunRecorder {
     _distanceM = 0;
     _fixCount = 0;
     _last = null;
+    _rejectedInARow = 0;
+    _lastFixUsed = false;
   }
 
   /// Returns true when the fix belongs to the run (only while recording) and should be persisted.
   bool addFix(GeoFix fix) {
     if (_status != RecorderStatus.recording) return false;
     _fixCount++;
-    if (fix.acc <= maxAccuracyForDistanceM) {
-      final prev = _last;
-      if (prev != null) {
-        _distanceM += haversineM(prev.lat, prev.lng, fix.lat, fix.lng);
-      }
+    _lastFixUsed = false;
+    if (fix.acc > maxAccuracyForDistanceM) return true;
+    final prev = _last;
+    if (prev == null) {
       _last = fix;
+      _lastFixUsed = true;
+      _rejectedInARow = 0;
+      return true;
     }
+    final hop = haversineM(prev.lat, prev.lng, fix.lat, fix.lng);
+    final dtS = (fix.t - prev.t) / 1000;
+    final glitch = dtS <= 0 ? hop > maxAccuracyForDistanceM : hop / dtS > maxJumpSpeedMs;
+    if (glitch && _rejectedInARow < maxRejectedInARow) {
+      _rejectedInARow++;
+      return true;
+    }
+    if (!glitch) _distanceM += hop;
+    _rejectedInARow = 0;
+    _last = fix;
+    _lastFixUsed = true;
     return true;
   }
 

@@ -21,6 +21,9 @@ const String gpsErrorMessage = 'GPS problem. Check that location is switched on.
 const String saveFailedMessage =
     'Your run could not be saved as finished. All its GPS points are safe on this phone. '
     'Try again, or go back: Looprun offers to finish it the next time it starts.';
+const String approximateLocationMessage =
+    'Looprun only has your approximate location, which is hundreds of metres off, so your run could not be '
+    'measured. Turn on Precise Location for Looprun in your phone settings, then start again.';
 const String pausedNotificationText = 'Paused. Open Looprun to resume or finish.';
 const String notificationsOffNotice =
     'Notifications are off for Looprun, so the recording notification and its Stop button are hidden. '
@@ -139,6 +142,10 @@ class RunRepository {
         _emit(_snap.copyWith(error: 'Location is turned off. Turn it on and try again.'));
         return;
       }
+      if (!await _location.isPrecise()) {
+        _emit(_snap.copyWith(error: approximateLocationMessage));
+        return;
+      }
       _recorder.reset();
       _recorder.start();
       final runId = _recorder.runId!;
@@ -206,7 +213,9 @@ class RunRepository {
     }
     // 2. Then the recorder and the UI.
     if (!_recorder.addFix(fix)) return;
-    _path.add(PathPoint(fix.lat, fix.lng));
+    // Only fixes the recorder trusted are drawn: a poor fix (wide accuracy circle, or a jump no runner can
+    // make) would draw the route across a lake or through buildings.
+    if (_recorder.lastFixUsed) _path.add(PathPoint(fix.lat, fix.lng));
     _emit(_snap.copyWith(
       distanceM: _recorder.distanceM,
       health: _health.evaluate(now),

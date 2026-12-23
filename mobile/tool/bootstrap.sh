@@ -27,6 +27,8 @@ if [ ! -d "$HERE/ios" ]; then
 fi
 perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\.\d+;/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g' \
   "$HERE/ios/Runner.xcodeproj/project.pbxproj"
+# Background location and the permission texts (keeps your own Info.plist edits).
+python3 "$HERE/tool/patch_ios.py" "$HERE/ios/Runner/Info.plist"
 
 # Android Studio / IntelliJ project files. Without the Dart module file the IDE does not
 # treat lib/ as part of the project and refuses to run lib/main.dart ("Entrypoint isn't

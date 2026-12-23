@@ -66,6 +66,15 @@ button ("OpenFreeMap (c) OpenMapTiles, data from OpenStreetMap", required) is Ma
 maplibre_gl has no style-load error callback, so if the network style has not loaded after 20 s the map falls
 back to the built-in plain background (no tiles) until the next theme change.
 
+## iPhone: GPS with the screen locked
+
+`ios/` is generated (gitignored). `tool/bootstrap.sh` runs `tool/patch_ios.py`, which adds `UIBackgroundModes = location`
+and the location permission texts to `ios/Runner/Info.plist` and keeps everything else (GIDClientID, URL schemes). On a
+Mac with an existing `ios/` folder run `python3 tool/patch_ios.py` once, then rebuild in Xcode. Without the background
+mode iOS suspends the app when the screen locks and a run gets no GPS points until it is unlocked. The app asks for
+background updates in `runLocationSettings` (`lib/data/services/location_service.dart`); the blue location pill shows
+while a run records. Precise Location must be on: with approximate location the app refuses to start a run.
+
 ## Troubleshooting
 
 **"Build failed due to use of deleted Android v1 embedding"**

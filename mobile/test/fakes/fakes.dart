@@ -154,6 +154,7 @@ class FakeApiService with FakeSocialApi implements ApiService {
 
 class FakeLocationService implements LocationService {
   bool enabled = true;
+  bool precise = true;
   GeoFix position = const GeoFix(lat: 50.0, lng: 8.7, t: 1, acc: 5);
   final StreamController<GeoFix> controller = StreamController<GeoFix>.broadcast();
 
@@ -165,6 +166,9 @@ class FakeLocationService implements LocationService {
 
   @override
   Future<GeoFix> currentPosition() async => position;
+
+  @override
+  Future<bool> isPrecise() async => precise;
 
   void emit(GeoFix fix) => controller.add(fix);
 }

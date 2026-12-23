@@ -22,6 +22,9 @@ class RestartableLocationService implements LocationService {
   Future<bool> isEnabled() async => true;
 
   @override
+  Future<bool> isPrecise() async => true;
+
+  @override
   Future<GeoFix> currentPosition() async => const GeoFix(lat: 50, lng: 8.7, t: 1, acc: 5);
 
   @override
@@ -90,7 +93,7 @@ void main() {
   test('fixes are written to the store before they count, and stop queues and uploads the run', () async {
     await repo.start();
     location.emit(fix(50.0, 8.7, t: 1));
-    location.emit(fix(50.001, 8.7, t: 2));
+    location.emit(fix(50.001, 8.7, t: 60001));
     await settle();
 
     expect((await store.fixesFor('run-1')).length, 2);
@@ -116,7 +119,7 @@ void main() {
     await repo.start();
     store.holdFixWrites = Completer<void>();
     location.emit(fix(50.0, 8.7, t: 1));
-    location.emit(fix(50.001, 8.7, t: 2));
+    location.emit(fix(50.001, 8.7, t: 60001));
     await settle();
 
     // The disk has not answered yet: nothing may be counted or drawn.
@@ -136,7 +139,7 @@ void main() {
     await repo.start();
     store.holdFixWrites = Completer<void>();
     location.emit(fix(50.0, 8.7, t: 1));
-    location.emit(fix(50.001, 8.7, t: 2));
+    location.emit(fix(50.001, 8.7, t: 60001));
     await settle();
 
     var stopped = false;
@@ -252,6 +255,28 @@ void main() {
     expect(repo.isRecording, isFalse);
   });
 
+  test('with only approximate location the run does not start, and says how to fix it', () async {
+    location.precise = false;
+    await repo.start();
+    expect(repo.current.status, RecorderStatus.idle);
+    expect(repo.current.error, approximateLocationMessage);
+    expect(store.runIds, isEmpty);
+    expect(foreground.starts, 0);
+  });
+
+  test('a GPS glitch is stored but not drawn on the route', () async {
+    await repo.start();
+    location.emit(fix(50.0, 8.7, t: 0));
+    location.emit(fix(50.001, 8.7, t: 60000));
+    location.emit(fix(50.02, 8.7, t: 61000)); // 2 km in 1 s
+    location.emit(fix(50.0011, 8.7, t: 62000));
+    location.emit(fix(50.0012, 8.7, t: 63000, acc: 90)); // poor accuracy
+    await settle();
+    expect((await store.fixesFor('run-1')).length, 5);
+    expect(repo.current.path.length, 3);
+    await repo.stop();
+  });
+
   test('with location switched off nothing is created', () async {
     location.enabled = false;
     await repo.start();
@@ -271,7 +296,7 @@ void main() {
   test('the Stop button in the notification stops and saves the run', () async {
     await repo.start();
     location.emit(fix(50.0, 8.7, t: 1));
-    location.emit(fix(50.001, 8.7, t: 2));
+    location.emit(fix(50.001, 8.7, t: 60001));
     await settle();
     foreground.controller.add(ForegroundAction.stop);
     await settle(40);
@@ -342,7 +367,7 @@ void main() {
     await settle(40);
     expect(own.opened, 2, reason: 'the stream was opened a second time');
     expect(repo.current.error, gpsStoppedMessage);
-    own.emit(fix(50.001, 8.7, t: 2));
+    own.emit(fix(50.001, 8.7, t: 60001));
     await settle();
     expect(repo.current.error, isNull, reason: 'the warning goes away when points arrive again');
     expect((await store.fixesFor('run-1')).length, 2);
@@ -414,7 +439,7 @@ void main() {
   test('a failed save is a clear error with retry, not an endless "saving" (review B2)', () async {
     await repo.start();
     location.emit(fix(50.0, 8.7, t: 1));
-    location.emit(fix(50.001, 8.7, t: 2));
+    location.emit(fix(50.001, 8.7, t: 60001));
     await settle();
     store.failMarkFinished = 1;
     await repo.stop();
@@ -437,7 +462,7 @@ void main() {
   test('going back after a failed save leaves the run for crash recovery', () async {
     await repo.start();
     location.emit(fix(50.0, 8.7, t: 1));
-    location.emit(fix(50.001, 8.7, t: 2));
+    location.emit(fix(50.001, 8.7, t: 60001));
     await settle();
     store.failMarkFinished = 1;
     await repo.stop();

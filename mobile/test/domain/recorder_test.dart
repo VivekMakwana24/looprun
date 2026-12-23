@@ -96,9 +96,9 @@ void main() {
 
   test('distance accumulates between accurate fixes', () {
     r.start();
-    r.addFix(fix(0, 0));
-    r.addFix(fix(0, 0.001));
-    r.addFix(fix(0, 0.002));
+    r.addFix(fix(0, 0, t: 0));
+    r.addFix(fix(0, 0.001, t: 30000));
+    r.addFix(fix(0, 0.002, t: 60000));
     expect(r.distanceM, closeTo(222.4, 1.0));
     expect(r.fixCount, 3);
   });
@@ -113,13 +113,48 @@ void main() {
 
   test('the straight line across a pause is not counted', () {
     r.start();
-    r.addFix(fix(0, 0));
+    r.addFix(fix(0, 0, t: 0));
     r.pause();
     r.resume();
-    r.addFix(fix(0, 0.01));
+    r.addFix(fix(0, 0.01, t: 600000));
     expect(r.distanceM, 0);
-    r.addFix(fix(0, 0.011));
+    r.addFix(fix(0, 0.011, t: 630000));
     expect(r.distanceM, closeTo(111.2, 1.0));
+  });
+
+  test('a GPS jump no runner can make is neither counted nor drawn', () {
+    r.start();
+    r.addFix(fix(0, 0, t: 0));
+    expect(r.lastFixUsed, isTrue);
+    r.addFix(fix(0, 0.001, t: 30000)); // 111 m in 30 s: running
+    expect(r.lastFixUsed, isTrue);
+    r.addFix(fix(0, 0.011, t: 31000)); // 1.1 km in 1 s: a glitch
+    expect(r.lastFixUsed, isFalse);
+    r.addFix(fix(0, 0.0012, t: 32000)); // back on the path
+    expect(r.lastFixUsed, isTrue);
+    expect(r.distanceM, closeTo(133.4, 1.0));
+    expect(r.fixCount, 4);
+  });
+
+  test('poor accuracy fixes are not drawn', () {
+    r.start();
+    r.addFix(fix(0, 0, t: 0));
+    r.addFix(fix(0, 0.001, t: 30000, acc: 80));
+    expect(r.lastFixUsed, isFalse);
+  });
+
+  test('after several jumps in a row the GPS has moved on: the new place becomes the reference', () {
+    r.start();
+    r.addFix(fix(0, 0, t: 0)); // this first fix was the wrong one
+    for (var i = 1; i <= 5; i++) {
+      r.addFix(fix(0, 0.05, t: i * 1000));
+      expect(r.lastFixUsed, isFalse);
+    }
+    r.addFix(fix(0, 0.05, t: 6000));
+    expect(r.lastFixUsed, isTrue);
+    expect(r.distanceM, 0); // the jump itself is not counted
+    r.addFix(fix(0, 0.0501, t: 9000));
+    expect(r.distanceM, closeTo(11.1, 0.5));
   });
 
   test('elapsed time excludes paused time', () {
