@@ -176,7 +176,15 @@ class FakeLocationService implements LocationService {
 class FakePermissionService implements PermissionService {
   bool granted = true;
   bool notifications = true;
+  bool batteryLimited = false;
+  int batterySettingsOpened = 0;
   int requests = 0;
+
+  @override
+  Future<bool> batteryRestricted() async => batteryLimited;
+
+  @override
+  Future<void> openBatterySettings() async => batterySettingsOpened++;
 
   @override
   Future<bool> notificationsAllowed() async => notifications;

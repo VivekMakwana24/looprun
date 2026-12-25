@@ -229,11 +229,24 @@ class _Live extends ConsumerWidget {
         ),
         if (run.error != null || run.notice != null) ...[
           const SizedBox(height: 12),
-          Text(
-            run.error ?? run.notice!,
-            key: const Key('run_error'),
-            style: LrText.body(13, weight: FontWeight.w500, color: run.error != null ? c.danger : c.text2, height: 1.35),
-          ),
+          if (run.error == null && run.notice == batteryNotice)
+            // Tapping the notice opens the system list where Looprun can be set to Unrestricted.
+            GestureDetector(
+              key: const Key('open_battery_settings'),
+              behavior: HitTestBehavior.opaque,
+              onTap: () => ref.read(runViewModelProvider.notifier).openBatterySettings(),
+              child: Text(
+                run.notice!,
+                key: const Key('run_error'),
+                style: LrText.body(13, weight: FontWeight.w500, color: c.accent, height: 1.35),
+              ),
+            )
+          else
+            Text(
+              run.error ?? run.notice!,
+              key: const Key('run_error'),
+              style: LrText.body(13, weight: FontWeight.w500, color: run.error != null ? c.danger : c.text2, height: 1.35),
+            ),
         ],
         const SizedBox(height: 14),
         Expanded(child: _LoopCard(sketch: sketch)),

@@ -24,6 +24,8 @@ const String saveFailedMessage =
 const String approximateLocationMessage =
     'Looprun only has your approximate location, which is hundreds of metres off, so your run could not be '
     'measured. Turn on Precise Location for Looprun in your phone settings, then start again.';
+const String batteryNotice =
+    "Battery saving can pause GPS with the screen off. Tap here to set Looprun's battery use to Unrestricted.";
 const String pausedNotificationText = 'Paused. Open Looprun to resume or finish.';
 const String notificationsOffNotice =
     'Notifications are off for Looprun, so the recording notification and its Stop button are hidden. '
@@ -163,11 +165,15 @@ class RunRepository {
       try {
         notificationsOn = await _permissions.notificationsAllowed();
       } catch (_) {}
+      var batteryLimited = false;
+      try {
+        batteryLimited = await _permissions.batteryRestricted();
+      } catch (_) {}
       _emit(RecordingSnapshot(
         status: RecorderStatus.recording,
         runId: runId,
         health: GpsHealth.searching,
-        notice: notificationsOn ? null : notificationsOffNotice,
+        notice: !notificationsOn ? notificationsOffNotice : (batteryLimited ? batteryNotice : null),
       ));
       _gpsRestarts = 0;
       _listenForFixes();
@@ -370,6 +376,9 @@ class RunRepository {
     _path.clear();
     _emit(const RecordingSnapshot());
   }
+
+  /// The system list where battery optimisation can be switched off for Looprun (see [batteryNotice]).
+  Future<void> openBatterySettings() => _permissions.openBatterySettings();
 
   void clearError() {
     _emit(_snap.copyWith(clearError: true));

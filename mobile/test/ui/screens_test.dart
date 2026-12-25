@@ -317,6 +317,20 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('on a battery-optimised phone the run screen offers the battery settings', (tester) async {
+      final h = Harness();
+      h.permissions.batteryLimited = true;
+      final c = await pumpScreen(tester, h, const RunScreen());
+      unawaited(c.read(runViewModelProvider.notifier).start());
+      await pumpABit(tester);
+      expect(find.text(batteryNotice), findsOneWidget);
+      await tester.tap(find.byKey(const Key('open_battery_settings')));
+      await pumpABit(tester);
+      expect(h.permissions.batterySettingsOpened, 1);
+      unawaited(c.read(runViewModelProvider.notifier).stop());
+      await pumpABit(tester, 10);
+    });
+
     testWidgets('a failed save shows the error with try again instead of SAVING (review B2)', (tester) async {
       final h = Harness();
       final c = await pumpScreen(tester, h, const RunScreen());

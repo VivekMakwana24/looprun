@@ -264,6 +264,16 @@ void main() {
     expect(foreground.starts, 0);
   });
 
+  test('on a phone that still battery-optimises Looprun the run starts and says how to keep GPS alive', () async {
+    permissions.batteryLimited = true;
+    await repo.start();
+    expect(repo.current.status, RecorderStatus.recording);
+    expect(repo.current.notice, batteryNotice);
+    await repo.openBatterySettings();
+    expect(permissions.batterySettingsOpened, 1);
+    await repo.stop();
+  });
+
   test('a GPS glitch is stored but not drawn on the route', () async {
     await repo.start();
     location.emit(fix(50.0, 8.7, t: 0));
