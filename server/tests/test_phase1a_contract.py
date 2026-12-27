@@ -97,6 +97,10 @@ def test_every_documented_phase1a_status_code_is_really_returned(make_app):
     hit("/users/{id}/block", "put", 204, d, uid_=ua)
     hit("/users/{id}/block", "delete", 204, d, uid_=ua)
     hit("/reports", "post", 202, a, json={"kind": "user", "target_id": ub, "reason": "x"})
+    hit("/feed/discover", "get", 200, a)
+    hit("/runs/{id}", "patch", 200, b, run=rid, json={"title": "Morning loop", "route_shared": True})
+    upd(c, "runs", {"_id": rid}, {"$set": {"route": [[50.0, 8.7 + i * 0.001] for i in range(40)]}})
+    hit("/runs/{id}/route", "get", 200, a, run=rid)
 
     # 404, 409, 422
     hit("/users/{id}", "get", 404, a, uid_="f" * 32)
@@ -129,6 +133,11 @@ def test_every_documented_phase1a_status_code_is_really_returned(make_app):
     hit("/notifications/read", "post", 422, a, json={})
     hit("/reports", "post", 404, a, json={"kind": "user", "target_id": "f" * 32, "reason": "x"})
     hit("/reports", "post", 422, a, json={"kind": "user", "target_id": ua, "reason": "x"})
+    hit("/feed/discover", "get", 422, a, params={"cursor": "!!"})
+    hit("/runs/{id}", "patch", 404, a, run=rid, json={"title": "not mine"})
+    hit("/runs/{id}", "patch", 422, b, run=rid, json={"title": "x" * 61})
+    hit("/runs/{id}/route", "get", 404, a, run=own)  # own run, nothing shared
+    hit("/runs/{id}/route", "get", 422, a, run="not-a-uuid")
 
     # 401 and 403 on every operation
     upd(c, "users", {"_id": uid(gone)}, {"$set": {"deleting": True}})

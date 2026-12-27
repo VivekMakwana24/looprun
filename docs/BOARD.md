@@ -15,6 +15,11 @@ Status values: todo, building, verifying, accepted, blocked
 | C1 | Compliance: privacy policy, data safety answers, in-app disclosure text, listing copy, tester guide | Store | verifying (fixes applied; re-verify after mobile lands) | text complete, matches real behaviour |
 | SF1 (done in fix wave 1) | Server fix: when a freeze starts, rebase user's cell_power to faded(now) with updated_at=now-grace; skip apply_claim when credit is 0; enforce max_freeze_days; validate Config | Server | todo | tests for each; from engine verifier findings 1,2,7 |
 | M3 | Mobile redesign "Night Track" (docs/design): themes, lanes, hexagon map, run, result, board, profile, login errors, review F3-F26 | Mobile | verifying (CI green; device test and independent review pending; docs/verification/M-redesign.md) | screens match the mockups; only real data shown; disclosure strings match the compliance doc; architecture test green |
+| M4 | Mobile design v2 WP1: Start dock (MAP, FEED, BOARD, YOU + RUN hexagon), FEED Discover wall and list, BOARD rivals banner, full-screen live run map | Mobile | built, not reviewed (flutter analyze/test green locally; run on an emulator) | docs/design boards 01-16; D13 |
+| M5 | Mobile design v2 WP3/WP4: Discover from `GET /feed/discover`, real cell shapes on tiles and run detail, title/description/visibility/route editor on own runs, route line on run detail, visibility chip, inbox "cells fading" row | Mobile | built, not reviewed | D14, D15, D16 |
+| M6 | Mobile design v2 WP2 leftovers: People segments, report sheet with "Also block", Name page counter and blocked list, Rivals LOST/WON segments and header stats, My runs mini hexagons | Mobile | todo | docs/design boards 09-16 |
+| S4 | Server design v2: run `title`, `description`, `shape`, `visibility`, `route_shared` on cards; `PATCH /runs/{id}`; `GET /feed/discover`; `GET /runs/{id}/route` (trimmed, home zones removed) | Server | built, not reviewed (pytest green, contract test extended) | docs/CONTRACT.openapi.yaml; D14, D15 |
+| S5 | Server design v2 media (photo/video tiles) | Server | deferred (D16) | - |
 | L1 | Letter assistant | Letter | todo | starts after repo exists |
 
 Verification: every module is checked by a separate verifier agent before it moves to accepted.

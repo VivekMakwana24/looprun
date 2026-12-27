@@ -4,13 +4,16 @@ const String splashPath = '/splash';
 const String signInPath = '/sign-in';
 const String disclosurePath = '/disclosure';
 
-/// Lane 1: the map (home).
+/// Dock tab MAP: the map (home).
 const String homePath = '/home';
 
-/// Lane 2: the weekly board.
+/// Dock tab FEED: runs of the people you follow, as a discover wall or a list.
+const String feedPath = '/feed';
+
+/// Dock tab BOARD: the ranking.
 const String boardPath = '/board';
 
-/// Lane 3: profile.
+/// Dock tab YOU: profile.
 const String profilePath = '/you';
 
 /// The live run screen. A child of the map route drawn full screen above the lanes, so `go` to it
@@ -25,7 +28,10 @@ String runResultPath(String runId) => '/home/run/$runId';
 /// The notifications inbox, opened from the bell on the map.
 const String inboxPath = '/home/inbox';
 
-/// Find runners by name (opened from the BOARD lane).
+/// Rivals and battles, opened from the banner on the board.
+const String battlesPath = '/board/battles';
+
+/// Find runners by name (opened from the board and the profile).
 const String searchPath = '/board/search';
 
 /// People the caller traded cells with recently.

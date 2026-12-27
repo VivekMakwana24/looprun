@@ -6,6 +6,7 @@ import 'package:looprun/core/theme.dart';
 import 'package:looprun/data/models/api_exception.dart';
 import 'package:looprun/data/models/models.dart';
 import 'package:looprun/data/models/social_models.dart';
+import 'package:looprun/ui/battles/battles_screen.dart';
 import 'package:looprun/ui/board/board_screen.dart';
 import 'package:looprun/data/providers.dart';
 import 'package:looprun/ui/core/theme_view_model.dart';
@@ -16,6 +17,7 @@ import 'package:looprun/ui/history/history_screen.dart';
 import 'package:looprun/ui/inbox/inbox_screen.dart';
 import 'package:looprun/ui/inbox/inbox_view_model.dart';
 import 'package:looprun/ui/map/map_screen.dart';
+import 'package:looprun/ui/map/map_view_model.dart';
 import 'package:looprun/ui/people/people_view_models.dart';
 import 'package:looprun/ui/people/public_profile_screen.dart';
 import 'package:looprun/ui/people/user_list_screen.dart';
@@ -154,7 +156,7 @@ void main() {
     testWidgets('lists cards and toggles kudos', (tester) async {
       final h = Harness();
       h.api.feedPages = [page([card('r1', kudos: 1), card('r2', ownerName: 'Cy', owner: 'u3')])];
-      await pumpScreen(tester, h, const FeedScreen());
+      await pumpScreen(tester, h, const FeedScreen(initialMode: FeedMode.list));
       await settleUi(tester);
       expect(find.byKey(const Key('feed_card_r1')), findsOneWidget);
       expect(find.byKey(const Key('feed_card_r2')), findsOneWidget);
@@ -165,7 +167,7 @@ void main() {
 
     testWidgets('empty feed explains itself and offers search', (tester) async {
       final h = Harness();
-      await pumpScreen(tester, h, const FeedScreen());
+      await pumpScreen(tester, h, const FeedScreen(initialMode: FeedMode.list));
       await settleUi(tester);
       expect(find.byKey(const Key('list_empty')), findsOneWidget);
       expect(find.byKey(const Key('feed_find_runners')), findsOneWidget);
@@ -174,7 +176,7 @@ void main() {
     testWidgets('offline: a message with "Try again" that works', (tester) async {
       final h = Harness();
       h.api.socialErrors['feed'] = const ApiException(null, 'offline');
-      await pumpScreen(tester, h, const FeedScreen());
+      await pumpScreen(tester, h, const FeedScreen(initialMode: FeedMode.list));
       await settleUi(tester);
       expect(find.text("Can't reach the server"), findsOneWidget);
       h.api.socialErrors.clear();
@@ -187,7 +189,7 @@ void main() {
     testWidgets('"Load more" fetches the next page', (tester) async {
       final h = Harness();
       h.api.feedPages = [page([card('r1')], 'p1'), page([card('r2')])];
-      await pumpScreen(tester, h, const FeedScreen());
+      await pumpScreen(tester, h, const FeedScreen(initialMode: FeedMode.list));
       await settleUi(tester);
       expect(find.byKey(const Key('list_load_more')), findsOneWidget);
       await tester.tap(find.byKey(const Key('list_load_more')));
@@ -196,46 +198,100 @@ void main() {
     });
   });
 
-  group('board lane', () {
-    testWidgets('three parts: ranking, feed, rivals; parts load when first opened', (tester) async {
+  group('feed wall', () {
+    testWidgets('opens on the discover wall with a tile per run and switches to the list', (tester) async {
+      final h = Harness();
+      h.api.feedPages = [
+        page([card('r1'), card('r2', ownerName: 'Cy', owner: 'u3')])
+      ];
+      await pumpScreen(tester, h, const FeedScreen());
+      await settleUi(tester);
+      expect(find.byKey(const Key('feed_wall')), findsOneWidget);
+      expect(find.byKey(const Key('feed_tile_r1')), findsOneWidget);
+      expect(find.byKey(const Key('feed_tile_r2')), findsOneWidget);
+      expect(find.byKey(const Key('feed_minimap')), findsOneWidget);
+      expect(tester.getSize(find.byKey(const Key('feed_mode_list'))).height, greaterThanOrEqualTo(44));
+      await tester.tap(find.byKey(const Key('feed_mode_list')));
+      await settleUi(tester);
+      expect(find.byKey(const Key('feed_wall')), findsNothing);
+      expect(find.byKey(const Key('feed_card_r1')), findsOneWidget);
+    });
+
+    testWidgets('the wall reads Discover, uses the run title, and the list reads the feed', (tester) async {
       final h = Harness();
       h.api.feedPages = [page([card('r1')])];
-      h.api.summary = const BattleSummary(taken: 3, lost: 1, net: 2, battles: 1);
+      h.api.discoverPages = [
+        page([
+          card('r1'),
+          card('r9', owner: 'u9', ownerName: 'Stranger', title: 'Harbour loop', shape: const [(0, 0), (1, 0), (0, 1)]),
+        ])
+      ];
+      await pumpScreen(tester, h, const FeedScreen());
+      await settleUi(tester);
+      expect(h.api.socialCalls.toSet(), {'discover'}); // the list's feed is not fetched
+      expect(find.byKey(const Key('feed_tile_r9')), findsOneWidget);
+      expect(find.text('Harbour loop'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('feed_mode_list')));
+      await settleUi(tester);
+      expect(h.api.count('feed'), 1);
+      expect(find.byKey(const Key('feed_card_r9')), findsNothing);
+      expect(find.byKey(const Key('feed_card_r1')), findsOneWidget);
+    });
+
+    testWidgets('a server without Discover: the wall shows the feed', (tester) async {
+      final h = Harness();
+      h.api.feedPages = [page([card('r1')])];
+      h.api.socialErrors['discover'] = const ApiException(404, 'Not Found');
+      await pumpScreen(tester, h, const FeedScreen());
+      await settleUi(tester);
+      expect(find.byKey(const Key('feed_tile_r1')), findsOneWidget);
+    });
+
+    testWidgets('an empty feed shows the empty message even on the wall', (tester) async {
+      final h = Harness();
+      await pumpScreen(tester, h, const FeedScreen());
+      await settleUi(tester);
+      expect(find.byKey(const Key('feed_wall')), findsNothing);
+      expect(find.byKey(const Key('list_empty')), findsOneWidget);
+    });
+  });
+
+  group('board', () {
+    testWidgets('title, rivals banner with the number of rivals who took cells, no sub tabs', (tester) async {
+      final h = Harness();
+      h.api.rivalryResult = const Rivalry(
+        rivals: [
+          Rival(user: UserRef(id: 'u2', name: 'Bob'), taken: 5, lost: 2, net: 3, lastBattleAt: 1700000000000),
+          Rival(user: UserRef(id: 'u3', name: 'Cy'), taken: 1, lost: 0, net: 1, lastBattleAt: 1700000000000),
+        ],
+      );
       await pumpScreen(tester, h, const BoardScreen());
       await settleUi(tester);
       expect(find.text('THE BOARD'), findsOneWidget);
-      expect(h.api.count('feed'), 0, reason: 'the feed is not asked until it is opened');
-      await tester.tap(find.byKey(const Key('board_tab_feed')));
-      await settleUi(tester);
-      expect(find.text('FEED'), findsWidgets);
-      expect(find.byKey(const Key('feed_card_r1')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('board_tab_rivals')));
-      await settleUi(tester);
-      expect(find.byKey(const Key('battles_summary')), findsOneWidget);
-      expect(find.text('+2'), findsOneWidget);
+      expect(find.byKey(const Key('rivals_banner')), findsOneWidget);
+      expect(find.text('1 rival took cells from you'), findsOneWidget);
+      expect(find.byKey(const Key('board_tab_feed')), findsNothing);
+      expect(h.api.count('feed'), 0, reason: 'the board never asks for the feed');
+      expect(tester.getSize(find.byKey(const Key('rivals_banner'))).height, greaterThanOrEqualTo(48));
     });
+  });
 
-    testWidgets('rivalry rows and the private group', (tester) async {
+  group('battles page', () {
+    testWidgets('summary, rivalry rows and the private group', (tester) async {
       final h = Harness();
+      h.api.summary = const BattleSummary(taken: 3, lost: 1, net: 2, battles: 1);
       h.api.rivalryResult = const Rivalry(
         rivals: [Rival(user: UserRef(id: 'u2', name: 'Bob'), taken: 5, lost: 2, net: 3, lastBattleAt: 1700000000000)],
         unattributed: BattleCounts(taken: 1, lost: 4),
       );
-      await pumpScreen(tester, h, const BoardScreen());
-      await tester.tap(find.byKey(const Key('board_tab_rivals')));
+      await pumpScreen(tester, h, const BattlesScreen());
       await settleUi(tester);
+      expect(find.text('RIVALS'), findsOneWidget);
+      expect(find.byKey(const Key('battles_summary')), findsOneWidget);
+      expect(find.text('+2'), findsOneWidget);
       expect(find.byKey(const Key('rival_u2')), findsOneWidget);
       expect(find.text('Private runners'), findsOneWidget);
       expect(find.text('You took 1, they took 4'), findsOneWidget);
-    });
-
-    testWidgets('the tab buttons are at least 48 dp high', (tester) async {
-      final h = Harness();
-      await pumpScreen(tester, h, const BoardScreen());
-      for (final t in ['ranking', 'feed', 'rivals']) {
-        expect(tester.getSize(find.byKey(Key('board_tab_$t'))).height, greaterThanOrEqualTo(48));
-      }
-      expect(tester.getSize(find.byKey(const Key('find_runners_button'))).height, greaterThanOrEqualTo(48));
     });
   });
 
@@ -428,6 +484,28 @@ void main() {
       expect(find.byKey(const Key('mark_all_read')), findsNothing);
     });
 
+    testWidgets('fading cells on the map show as the first row, worked out on the phone', (tester) async {
+      final h = Harness()
+        ..api.cells = const [
+          Cell(id: 'a', lat: 50.0, lng: 8.7, owner: UserRef(id: 'u1', name: 'dev'), mine: true, strength: 0.3),
+          Cell(id: 'b', lat: 50.0, lng: 8.701, owner: UserRef(id: 'u1', name: 'dev'), mine: true, strength: 0.9),
+        ];
+      final c = await pumpScreen(tester, h, const InboxScreen());
+      c.listen(mapViewModelProvider, (_, __) {}); // the map tab is alive under the inbox in the app
+      await c.read(mapViewModelProvider.notifier).onCameraIdle(south: 49.99, west: 8.69, north: 50.01, east: 8.71);
+      await settleUi(tester);
+      expect(find.byKey(const Key('inbox_fading_row')), findsOneWidget);
+      expect(find.text('1 cell is fading'), findsOneWidget);
+    });
+
+    testWidgets('no fading row when the map is not open', (tester) async {
+      final h = Harness()..api.cells = const [Cell(id: 'a', lat: 50.0, lng: 8.7, owner: UserRef(id: 'u1', name: 'dev'), mine: true, strength: 0.1)];
+      await pumpScreen(tester, h, const InboxScreen());
+      await settleUi(tester);
+      expect(find.byKey(const Key('inbox_fading_row')), findsNothing);
+      expect(h.api.bboxes, isEmpty, reason: 'the inbox never loads the map on its own');
+    });
+
     testWidgets('empty and offline states', (tester) async {
       final h = Harness();
       await pumpScreen(tester, h, const InboxScreen());
@@ -610,6 +688,59 @@ void main() {
       await tester.tap(find.byKey(const Key('comment_send')));
       await settleUi(tester);
       expect(h.api.postedComments, isEmpty);
+    });
+
+    testWidgets('the owner names the run, makes it public and shares the route', (tester) async {
+      final h = Harness();
+      h.api.routes['r1'] = const [(50.0, 8.70), (50.001, 8.705), (50.0, 8.71)];
+      await pumpScreen(tester, h, RunDetailScreen(runId: 'r1', card: card('r1', owner: 'u1', ownerName: 'Vivek')));
+      await settleUi(tester);
+      expect(find.byKey(const Key('detail_route_hidden')), findsOneWidget);
+      expect(h.api.count('runRoute'), 0); // not shared: never asked for
+      await tester.tap(find.byKey(const Key('run_edit_button')));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('run_title_field')), 'Canal loop');
+      await tester.enterText(find.byKey(const Key('run_description_field')), 'Windy');
+      await tester.tap(find.byKey(const Key('run_visibility_public')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const Key('run_route_switch')));
+      await tester.tap(find.byKey(const Key('run_route_switch')));
+      await tester.pump();
+      await tester.ensureVisible(find.byKey(const Key('run_edit_save')));
+      await tester.tap(find.byKey(const Key('run_edit_save')));
+      await settleUi(tester);
+      final (id, update) = h.api.runUpdates.single;
+      expect(id, 'r1');
+      expect(update.toJson(),
+          {'title': 'Canal loop', 'description': 'Windy', 'visibility': 'public', 'route_shared': true});
+      expect(find.byKey(const Key('run_edit_sheet')), findsNothing);
+      expect(find.byKey(const Key('run_card_title')), findsOneWidget);
+      expect(find.text('EVERYONE'), findsOneWidget);
+      expect(find.byKey(const Key('run_route_sketch')), findsOneWidget);
+    });
+
+    testWidgets('a title that is too long is not sent', (tester) async {
+      final h = Harness();
+      await pumpScreen(tester, h, RunDetailScreen(runId: 'r1', card: card('r1', owner: 'u1', ownerName: 'Vivek')));
+      await settleUi(tester);
+      await tester.tap(find.byKey(const Key('run_edit_button')));
+      await tester.pumpAndSettle();
+      // The field caps typing at 60; a pasted control character is refused before sending.
+      await tester.enterText(find.byKey(const Key('run_title_field')), 'Loop\u200b');
+      await tester.ensureVisible(find.byKey(const Key('run_edit_save')));
+      await tester.tap(find.byKey(const Key('run_edit_save')));
+      await settleUi(tester);
+      expect(h.api.runUpdates, isEmpty);
+      expect(find.byKey(const Key('run_edit_error')), findsOneWidget);
+    });
+
+    testWidgets('others cannot edit, and a shared route of theirs is drawn', (tester) async {
+      final h = Harness();
+      h.api.routes['r1'] = const [(50.0, 8.70), (50.0, 8.71)];
+      await pumpScreen(tester, h, RunDetailScreen(runId: 'r1', card: card('r1', routeShared: true)));
+      await settleUi(tester);
+      expect(find.byKey(const Key('run_edit_button')), findsNothing);
+      expect(find.byKey(const Key('run_route_sketch')), findsOneWidget);
     });
 
     testWidgets('a run that is not visible: message and retry', (tester) async {

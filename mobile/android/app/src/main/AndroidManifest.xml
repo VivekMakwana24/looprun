@@ -36,6 +36,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Status-bar icon of the recording notification (white hexagon runner; tool/apply_branding.sh) -->
+        <meta-data
+            android:name="app.looprun.NOTIFICATION_ICON"
+            android:resource="@drawable/ic_stat_looprun" />
 
         <service
             android:name="com.pravera.flutter_foreground_task.service.ForegroundService"

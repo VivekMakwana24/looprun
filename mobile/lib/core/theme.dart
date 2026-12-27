@@ -60,6 +60,10 @@ class LooprunColors extends ThemeExtension<LooprunColors> {
   final Color dotRing;
   final Color danger;
 
+  /// Drop shadow under floating parts (the dock, the feed switch): black in every theme, as in the design's
+  /// rgba(0,0,0,.45). Callers set the alpha.
+  Color get shadow => const Color(0xFF000000);
+
   static const LooprunColors night = LooprunColors(
     bg: Color(0xFF0A0C0B),
     surface: Color(0xFF121513),

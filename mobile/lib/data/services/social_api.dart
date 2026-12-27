@@ -19,6 +19,15 @@ abstract class SocialApi {
 
   Future<PagedResult<RunCard>> feed({String? cursor, int limit = 20});
 
+  /// GET /feed/discover: the feed plus runs their owners shared with everybody.
+  Future<PagedResult<RunCard>> discover({String? cursor, int limit = 20});
+
+  /// PATCH /runs/{id}: the owner names a run and chooses who sees it. Returns the card as it now is.
+  Future<RunCard> updateRun(String runId, RunUpdate update);
+
+  /// GET /runs/{id}/route: [lat, lng] points of a shared route (trimmed and without home zones by the server).
+  Future<List<(double, double)>> runRoute(String runId);
+
   /// GET /runs: the caller's own runs. [status] is one of the RunStatus values.
   Future<PagedResult<RunCard>> runHistory({String? cursor, int limit = 20, String? status});
 

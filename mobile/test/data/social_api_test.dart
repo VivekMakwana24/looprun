@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:looprun/data/models/api_exception.dart';
+import 'package:looprun/data/models/social_models.dart';
 import 'package:looprun/data/services/api_service.dart';
 
 import '../fakes/social_fixtures.dart';
@@ -49,6 +50,32 @@ void main() {
 
     await api.feed();
     expect(adapter.last.queryParameters, {'limit': 20}, reason: 'no cursor key on the first page');
+  });
+
+  test('discover, edit a run and its shared route use the design v2 routes', () async {
+    adapter.body = {'items': [cardJson('r1')], 'next_cursor': null};
+    final page = await api.discover();
+    expect(adapter.last.path, '/feed/discover');
+    expect(page.items.single.id, 'r1');
+
+    adapter.body = {...cardJson('r1'), 'title': 'Canal loop', 'visibility': 'public', 'route_shared': true};
+    final card = await api.updateRun('r1', const RunUpdate(title: 'Canal loop', visibility: 'public'));
+    expect(adapter.last.method, 'PATCH');
+    expect(adapter.last.path, '/runs/r1');
+    expect(adapter.last.data, {'title': 'Canal loop', 'visibility': 'public'});
+    expect(card.title, 'Canal loop');
+    expect(card.isPublic, isTrue);
+    expect(card.routeShared, isTrue);
+
+    adapter.body = {
+      'points': [
+        [50.0, 8.7],
+        [50.1, 8.8],
+        ['bad'],
+      ]
+    };
+    expect(await api.runRoute('r1'), [(50.0, 8.7), (50.1, 8.8)]);
+    expect(adapter.last.path, '/runs/r1/route');
   });
 
   test('run history passes the status filter', () async {

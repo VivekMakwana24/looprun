@@ -19,6 +19,11 @@ RunCard card(
   bool kudosByMe = false,
   int comments = 0,
   String status = 'accepted',
+  String? title,
+  String? description,
+  List<(int, int)> shape = const [],
+  String visibility = RunVisibility.followers,
+  bool routeShared = false,
 }) =>
     RunCard(
       id: id,
@@ -36,6 +41,11 @@ RunCard card(
       kudosByMe: kudosByMe,
       commentCount: comments,
       status: status,
+      title: title,
+      description: description,
+      shape: shape,
+      visibility: visibility,
+      routeShared: routeShared,
     );
 
 Map<String, dynamic> cardJson(String id) => {

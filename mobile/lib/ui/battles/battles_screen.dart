@@ -7,11 +7,12 @@ import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../data/models/social_models.dart';
 import '../core/initials_avatar.dart';
+import '../core/lr_page.dart';
 import '../core/widgets.dart';
 import 'battles_view_model.dart';
 
-/// The RIVALS part of the BOARD lane: cells taken and lost in the last 7 days, and the per-runner list of
-/// the last 30 days. Runners whose name is private are counted together, never named.
+/// RIVALS (design board 11), opened from the banner on the board: cells taken and lost in the last 7 days,
+/// and the per-runner list of the last 30 days. Runners whose name is private are counted together, never named.
 class BattlesScreen extends ConsumerWidget {
   const BattlesScreen({super.key});
 
@@ -111,14 +112,17 @@ class BattlesScreen extends ConsumerWidget {
       ));
     }
 
-    return RefreshIndicator(
-      color: c.accent,
-      backgroundColor: c.surface,
-      onRefresh: vm.refresh,
-      child: ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-        children: children,
+    return LrPage(
+      title: 'RIVALS',
+      child: RefreshIndicator(
+        color: c.accent,
+        backgroundColor: c.surface,
+        onRefresh: vm.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+          children: children,
+        ),
       ),
     );
   }

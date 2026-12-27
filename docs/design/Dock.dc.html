@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Looprun nav dock</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,500;0,600;0,700;1,600;1,700&family=Barlow:wght@400;500;600&display=swap" rel="stylesheet">
+<style>body{margin:0}
+/* Looprun · Night Track tokens. Single source for the screens that link this file (themes: night, tartan, dawn, trail). */
+.lr{--bg:#0A0C0B;--surface:#121513;--raised:#181C19;--line:#262C28;--text:#F2F5EE;--text2:#C9CFC8;--muted:#A9B1A9;--accent:#C8F560;--accent-text:#C8F560;--on-accent:#0A0C0B;--rival:#FF7A45;--map:#0D100E;--park:#111A13;--road:#181D1A;--lane:#222824;--hid-fill:#262C28;--hid-line:#69726A;--paper:#F2F5EE;--on-paper:#0A0C0B;--dot:#FFFFFF;--dot-ring:#0A0C0B;--danger:#FF8A7A}
+.lr[data-theme="tartan"]{--bg:#170B09;--surface:#22110D;--raised:#2C1711;--line:#40231B;--text:#FBEFE9;--text2:#E3CFC6;--muted:#C2A69B;--accent:#FF5B3A;--accent-text:#FF7A5C;--on-accent:#170B09;--rival:#8FD0FF;--map:#1C0E0B;--park:#24140F;--road:#2B1812;--lane:#3A2019;--hid-fill:#33201A;--hid-line:#8C6F64;--paper:#FBEFE9;--on-paper:#170B09;--dot:#FFFFFF;--dot-ring:#170B09;--danger:#FFB4A6}
+.lr[data-theme="dawn"]{--bg:#F3EFE7;--surface:#FFFFFF;--raised:#F8F5EF;--line:#DDD6C9;--text:#15181A;--text2:#3A4044;--muted:#5C6368;--accent:#FF5A1F;--accent-text:#B93A08;--on-accent:#15181A;--rival:#2F6BE6;--map:#E9E4D8;--park:#DCE5CF;--road:#FFFFFF;--lane:#DDD6C9;--hid-fill:#D9D3C7;--hid-line:#7A746A;--paper:#15181A;--on-paper:#F3EFE7;--dot:#15181A;--dot-ring:#FFFFFF;--danger:#B3261E}
+.lr[data-theme="trail"]{--bg:#0C1411;--surface:#121D18;--raised:#18251F;--line:#26372F;--text:#EEF3EC;--text2:#C7D2C8;--muted:#9FB0A4;--accent:#F6B93B;--accent-text:#F6B93B;--on-accent:#0C1411;--rival:#7FD8E8;--map:#0F1814;--park:#14241B;--road:#1A2A22;--lane:#22332B;--hid-fill:#22302A;--hid-line:#6C8074;--paper:#EEF3EC;--on-paper:#0C1411;--dot:#FFFFFF;--dot-ring:#0C1411;--danger:#FF9A8A}
+.lr button{font-family:inherit;cursor:pointer}
+.lr button:focus-visible,.lr a:focus-visible,.lr input:focus-visible{outline:2px solid var(--accent-text);outline-offset:2px}
+.lr input{font-family:inherit}
+@keyframes lr-ring{0%{transform:scale(1);opacity:.5}100%{transform:scale(1.5);opacity:0}}
+.lr .lr-ring{animation:lr-ring 2.4s ease-out infinite}
+@media (prefers-reduced-motion: reduce){.lr .lr-ring{animation:none;opacity:0}}
+</style>
+</helmet>
+<div class="lr" data-theme="{{theme}}" style="position:relative;width:390px;height:116px;background:linear-gradient(transparent,var(--bg) 70%);font-family:'Barlow',system-ui,sans-serif;pointer-events:none">
+  <nav aria-label="Main" style="position:absolute;left:12px;right:12px;bottom:16px;height:66px;border-radius:26px;background:var(--surface);border:1px solid var(--line);box-shadow:0 12px 32px rgba(0,0,0,.45);display:flex;align-items:stretch;pointer-events:auto">
+    <sc-for list="{{left}}" as="t" hint-placeholder-count="2">
+      <a href="{{ t.href }}" aria-current="{{ t.cur }}" style="flex:1 1 0;min-width:0;position:relative;color:{{t.fg}};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-decoration:none">
+        <span aria-hidden="true" style="position:absolute;top:7px;left:50%;margin-left:-8px;width:16px;height:3px;border-radius:2px;background:var(--accent);box-shadow:0 0 10px var(--accent);opacity:{{t.bar}}"></span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top:6px;color:{{t.ic}}"><path d="{{t.d}}"></path></svg>
+        <span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;letter-spacing:.1em;line-height:1">{{t.label}}</span>
+      </a>
+    </sc-for>
+    <div style="width:84px;flex-shrink:0" aria-hidden="true"></div>
+    <sc-for list="{{right}}" as="t" hint-placeholder-count="2">
+      <a href="{{ t.href }}" aria-current="{{ t.cur }}" style="flex:1 1 0;min-width:0;position:relative;color:{{t.fg}};display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;text-decoration:none">
+        <span aria-hidden="true" style="position:absolute;top:7px;left:50%;margin-left:-8px;width:16px;height:3px;border-radius:2px;background:var(--accent);box-shadow:0 0 10px var(--accent);opacity:{{t.bar}}"></span>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="margin-top:6px;color:{{t.ic}}"><path d="{{t.d}}"></path></svg>
+        <span style="font-family:'Barlow Condensed',sans-serif;font-weight:600;font-size:14px;letter-spacing:.1em;line-height:1">{{t.label}}</span>
+      </a>
+    </sc-for>
+    <a href="Run.dc.html" aria-label="Start run" style="position:absolute;left:50%;top:-30px;width:80px;height:88px;margin-left:-40px;display:flex;align-items:center;justify-content:center;text-decoration:none">
+      <svg class="lr-ring" aria-hidden="true" width="80" height="88" viewBox="0 0 80 88" style="position:absolute;inset:0"><polygon points="40,4 74,23 74,65 40,84 6,65 6,23" fill="none" stroke-width="2" stroke-linejoin="round" style="stroke:var(--accent)"></polygon></svg>
+      <svg aria-hidden="true" width="80" height="88" viewBox="0 0 80 88" style="position:absolute;inset:0"><polygon points="40,4 74,23 74,65 40,84 6,65 6,23" stroke-width="9" stroke-linejoin="round" style="fill:var(--accent);stroke:var(--surface);paint-order:stroke"></polygon></svg>
+      <span style="position:relative;display:flex;flex-direction:column;align-items:center;gap:3px;color:var(--on-accent)">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg>
+        <span style="font-family:'Barlow Condensed',sans-serif;font-style:italic;font-weight:700;font-size:14px;letter-spacing:.1em;line-height:1">RUN</span>
+      </span>
+    </a>
+  </nav>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"theme":{"editor":"enum","options":["night","tartan","dawn","trail"],"default":"night","section":"Theme"},"active":{"editor":"enum","options":["map","feed","board","you"],"default":"feed"},"$preview":{"width":390,"height":116}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const active = this.props.active ?? 'feed';
+    const T = [
+      ['map', 'MAP', 'Main.dc.html', 'M12 21s-6-5.2-6-10a6 6 0 0 1 12 0c0 4.8-6 10-6 10z M12 8.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 0 0 0-4.4z'],
+      ['feed', 'FEED', 'Discover.dc.html', 'M4 4h6v8H4z M14 4h6v5h-6z M4 16h6v4H4z M14 13h6v7h-6z'],
+      ['board', 'BOARD', 'Leaderboard.dc.html', 'M5 20v-9M12 20V4M19 20v-6'],
+      ['you', 'YOU', 'Profile.dc.html', 'M12 4.4a3.6 3.6 0 1 0 0 7.2a3.6 3.6 0 0 0 0-7.2z M4.5 20c.8-4 3.8-6 7.5-6s6.7 2 7.5 6']
+    ].map((t) => {
+      const on = t[0] === active;
+      return {
+        label: t[1], href: t[2], d: t[3], cur: on ? 'page' : 'false', bar: on ? 1 : 0,
+        fg: on ? 'var(--text)' : 'var(--muted)', ic: on ? 'var(--accent-text)' : 'var(--muted)'
+      };
+    });
+    return { theme: this.props.theme ?? 'night', left: T.slice(0, 2), right: T.slice(2) };
+  }
+}
+</script>
+</body>
+</html>

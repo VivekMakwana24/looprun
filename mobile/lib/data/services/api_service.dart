@@ -244,6 +244,29 @@ class DioApiService implements ApiService {
       });
 
   @override
+  Future<PagedResult<RunCard>> discover({String? cursor, int limit = 20}) => _guard(() async {
+        final res = await _dio.get('/feed/discover', queryParameters: _page(cursor, limit));
+        return PagedResult.fromJson(_map(res.data), RunCard.fromJson);
+      });
+
+  @override
+  Future<RunCard> updateRun(String runId, RunUpdate update) => _guard(() async {
+        final res = await _dio.patch('/runs/${_id(runId)}', data: update.toJson());
+        return RunCard.fromJson(_map(res.data));
+      });
+
+  @override
+  Future<List<(double, double)>> runRoute(String runId) => _guard(() async {
+        final res = await _dio.get('/runs/${_id(runId)}/route');
+        final list = (_map(res.data)['points'] as List?) ?? const [];
+        return [
+          for (final p in list)
+            if (p is List && p.length == 2 && p[0] is num && p[1] is num)
+              ((p[0] as num).toDouble(), (p[1] as num).toDouble()),
+        ];
+      });
+
+  @override
   Future<PagedResult<RunCard>> runHistory({String? cursor, int limit = 20, String? status}) =>
       _guard(() async {
         final res = await _dio.get('/runs',

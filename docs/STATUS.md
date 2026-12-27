@@ -25,3 +25,11 @@ Feed, run detail with comments and kudos, public profiles, follow/block/report, 
 battles, "take it back" sheet, inbox with bell, run history and rename are written against the phase 1a contract.
 Navigation: BOARD hub (FEED / RANKS / RIVALS), see mobile/NOTES.md. Not yet run on a device; checklist in
 docs/verification/phase1-device-checklist.md.
+
+## Design v2 (2026-12-19)
+
+Start dock, Discover wall, rivals banner and full-screen live run map in the app (M4); run titles, visibility
+(followers, public on Discover, private), cell shapes and opt-in shared routes on server and app (S4, M5; decisions
+D13-D16). Server pytest and Flutter analyze/test green locally; the new server routes are not deployed yet, and the
+app falls back to the plain feed on Discover until they are. Still to do: M6 (People, report sheet, Name page, Rivals
+segments, My runs hexagons); media is deferred.

@@ -1,4 +1,5 @@
 import '../../core/app_exception.dart';
+import '../models/api_exception.dart';
 import '../models/social_models.dart';
 import '../services/social_api.dart';
 import 'text_rules.dart';
@@ -9,6 +10,61 @@ class FeedRepository {
   final SocialApi _api;
 
   Future<PagedResult<RunCard>> feed({String? cursor}) => _api.feed(cursor: cursor);
+
+  /// The Discover wall: the feed plus runs shared with everybody. A server from before design v2 does not know
+  /// the route (a 404 without an error code): the wall then shows the feed.
+  Future<PagedResult<RunCard>> discover({String? cursor}) async {
+    try {
+      return await _api.discover(cursor: cursor);
+    } on ApiException catch (e) {
+      if (e.statusCode == 404 && e.code == null) return _api.feed(cursor: cursor);
+      rethrow;
+    }
+  }
+
+  static const maxTitleLength = 60;
+  static const maxDescriptionLength = 200;
+
+  /// The text a title would be sent as ('' clears it), or an [AppException] saying what is wrong.
+  static String checkTitle(String raw) {
+    final text = raw.replaceAll(RegExp(r'\s+'), ' ').trim();
+    if (codePointLength(text) > maxTitleLength) throw const AppException('A title can have at most 60 characters.');
+    if (hasForbiddenCharacter(text)) throw const AppException('That title has characters that cannot be sent.');
+    return text;
+  }
+
+  /// The text a description would be sent as ('' clears it), or an [AppException] saying what is wrong.
+  static String checkDescription(String raw) {
+    final text = raw.replaceAll(RegExp(r'[\r\t]+'), ' ').trim();
+    if (codePointLength(text) > maxDescriptionLength) {
+      throw const AppException('A description can have at most 200 characters.');
+    }
+    if (hasForbiddenCharacter(text.replaceAll('\n', ' '))) {
+      throw const AppException('That description has characters that cannot be sent.');
+    }
+    return text;
+  }
+
+  /// Names a run and sets who sees it. Title and description are checked first.
+  Future<RunCard> updateRun(
+    String runId, {
+    String? title,
+    String? description,
+    String? visibility,
+    bool? routeShared,
+  }) =>
+      _api.updateRun(
+        runId,
+        RunUpdate(
+          title: title == null ? null : checkTitle(title),
+          description: description == null ? null : checkDescription(description),
+          visibility: visibility,
+          routeShared: routeShared,
+        ),
+      );
+
+  /// The shared route of a run, or an empty list when there is none to show.
+  Future<List<(double, double)>> route(String runId) => _api.runRoute(runId);
 
   /// The caller's own runs, newest first.
   Future<PagedResult<RunCard>> history({String? cursor}) => _api.runHistory(cursor: cursor);

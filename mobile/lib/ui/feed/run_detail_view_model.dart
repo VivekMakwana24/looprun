@@ -31,7 +31,11 @@ class RunDetailState {
     this.error,
     this.offline = false,
     this.loaded = false,
+    this.route = const [],
   });
+
+  /// The shared route ([lat, lng], already trimmed by the server); empty when the owner does not share it.
+  final List<(double, double)> route;
 
   /// The run's numbers; null when the screen was opened from a notification and the card is not at hand.
   final RunCard? card;
@@ -58,6 +62,7 @@ class RunDetailState {
     bool clearError = false,
     bool? offline,
     bool? loaded,
+    List<(double, double)>? route,
   }) {
     return RunDetailState(
       card: card ?? this.card,
@@ -69,6 +74,7 @@ class RunDetailState {
       error: clearError ? null : (error ?? this.error),
       offline: offline ?? this.offline,
       loaded: loaded ?? this.loaded,
+      route: route ?? this.route,
     );
   }
 }
@@ -100,6 +106,7 @@ class RunDetailViewModel extends AutoDisposeFamilyNotifier<RunDetailState, RunDe
         comments: page.items,
         nextCursor: page.nextCursor,
         loaded: true,
+        route: state.route,
       );
     } catch (e) {
       if (!_alive || gen != _generation) return;
@@ -107,7 +114,68 @@ class RunDetailViewModel extends AutoDisposeFamilyNotifier<RunDetailState, RunDe
       return;
     }
     if (state.card == null) await _findCard(gen);
+    await _loadRoute(gen);
   }
+
+  /// Only asked for when the card says the owner shares it; a 404 (sharing turned off since) shows nothing.
+  Future<void> _loadRoute(int gen) async {
+    final card = state.card;
+    if (card == null || !card.routeShared) {
+      if (state.route.isNotEmpty) state = state.copyWith(route: const []);
+      return;
+    }
+    try {
+      final points = await ref.read(feedRepositoryProvider).route(_runId);
+      if (!_alive || gen != _generation) return;
+      state = state.copyWith(route: points);
+    } catch (_) {
+      if (_alive && gen == _generation) state = state.copyWith(route: const []);
+    }
+  }
+
+  /// The owner names the run and chooses who sees it. Returns a sentence for the user on failure, else null.
+  Future<String?> save({String? title, String? description, String? visibility, bool? routeShared}) async {
+    try {
+      final card = await ref.read(feedRepositoryProvider).updateRun(
+            _runId,
+            title: title,
+            description: description,
+            visibility: visibility,
+            routeShared: routeShared,
+          );
+      if (!_alive) return null;
+      final old = state.card;
+      // PATCH answers with the owner's card; keep the counts the screen already shows.
+      _setCard(old == null ? card : _merged(old, card));
+      await _loadRoute(_generation);
+      return null;
+    } catch (e) {
+      return errorText(e);
+    }
+  }
+
+  static RunCard _merged(RunCard old, RunCard fresh) => RunCard(
+        id: fresh.id,
+        user: old.user,
+        startedAt: fresh.startedAt,
+        distanceM: fresh.distanceM,
+        movingSeconds: fresh.movingSeconds,
+        paceSecPerKm: fresh.paceSecPerKm,
+        cellsClaimed: fresh.cellsClaimed,
+        cellsTaken: fresh.cellsTaken,
+        takenFrom: fresh.takenFrom,
+        takenFromHidden: fresh.takenFromHidden,
+        loopCount: fresh.loopCount,
+        kudosCount: old.kudosCount,
+        kudosByMe: old.kudosByMe,
+        commentCount: old.commentCount,
+        status: fresh.status,
+        title: fresh.title,
+        description: fresh.description,
+        shape: fresh.shape,
+        visibility: fresh.visibility,
+        routeShared: fresh.routeShared,
+      );
 
   /// Opened from a notification: the numbers come from the caller's history (no error is shown when not found).
   Future<void> _findCard(int gen) async {
@@ -145,9 +213,10 @@ class RunDetailViewModel extends AutoDisposeFamilyNotifier<RunDetailState, RunDe
     if (!_alive) return;
     state = state.copyWith(card: card);
     // Keep the feed list in step when it is open.
-    if (ref.exists(feedViewModelProvider)) {
-      final feed = ref.read(feedViewModelProvider.notifier);
-      if (feed.cardById(card.id) != null) feed.replaceItem(card);
+    for (final p in [feedViewModelProvider, discoverViewModelProvider]) {
+      if (!ref.exists(p)) continue;
+      final list = ref.read(p.notifier);
+      if (list.cardById(card.id) != null) list.replaceItem(card);
     }
   }
 

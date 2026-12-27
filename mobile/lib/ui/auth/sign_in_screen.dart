@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/theme.dart';
 import '../core/links_view_model.dart';
+import '../core/logo.dart';
 import '../core/widgets.dart';
 import 'auth_view_model.dart';
 
@@ -75,7 +76,9 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       mainAxisAlignment: MainAxisAlignment.end,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        SizedBox(height: MediaQuery.of(context).size.width * 0.55),
+                        SizedBox(height: (MediaQuery.of(context).size.width * 0.55 - 100).clamp(0.0, double.infinity)),
+                        const Align(alignment: Alignment.centerLeft, child: LooprunLogo(size: 88)),
+                        const SizedBox(height: 12),
                         FittedBox(
                           fit: BoxFit.scaleDown,
                           alignment: Alignment.centerLeft,

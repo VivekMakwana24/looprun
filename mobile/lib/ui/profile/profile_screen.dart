@@ -9,6 +9,7 @@ import '../../data/models/models.dart';
 import '../auth/auth_view_model.dart';
 import '../core/links_view_model.dart';
 import '../core/theme_view_model.dart';
+import '../core/dock.dart';
 import '../core/widgets.dart';
 import '../leaderboard/leaderboard_view_model.dart';
 import 'profile_view_model.dart';
@@ -142,7 +143,7 @@ class ProfileScreen extends ConsumerWidget {
     return SafeArea(
       bottom: false,
       child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(20, 22, 20, 20),
+        padding: EdgeInsets.fromLTRB(20, 22, 20, dockClearance(context)),
         child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

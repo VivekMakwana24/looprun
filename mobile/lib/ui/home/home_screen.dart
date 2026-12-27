@@ -6,18 +6,20 @@ import 'package:go_router/go_router.dart';
 
 import '../../core/routes.dart';
 import '../../core/theme.dart';
-import '../core/widgets.dart';
+import '../../domain/recorder/run_recorder.dart';
+import '../core/dock.dart';
 import '../inbox/inbox_view_model.dart';
 import '../leaderboard/leaderboard_view_model.dart';
 import '../run/run_view_model.dart';
 import 'home_view_model.dart';
 
-/// The frame around the three lanes (map, board, you): the lane bar, crash recovery, the upload
-/// ticker, and opening the result when a run finished (also after the notification's Stop button).
+/// The frame around the four dock tabs (map, feed, board, you): the Start dock with its RUN button, crash
+/// recovery, the upload ticker, and opening the result when a run finished (also after the notification's
+/// Stop button).
 class HomeShell extends ConsumerStatefulWidget {
   const HomeShell({super.key, required this.lane, required this.onSelectLane, required this.child});
 
-  /// 0 map, 1 board, 2 you.
+  /// 0 map, 1 feed, 2 board, 3 you.
   final int lane;
   final ValueChanged<int> onSelectLane;
   final Widget child;
@@ -27,6 +29,32 @@ class HomeShell extends ConsumerStatefulWidget {
 }
 
 class _HomeShellState extends ConsumerState<HomeShell> {
+  bool _starting = false;
+
+  /// RUN: asks for permission and starts recording, then opens the live run screen. While a run is active
+  /// the same button leads back to it.
+  Future<void> _startOrOpenRun() async {
+    final run = ref.read(runViewModelProvider);
+    if (run.isActive || run.status == RecorderStatus.stopping) {
+      context.push(recordPath);
+      return;
+    }
+    if (_starting) return;
+    setState(() => _starting = true);
+    try {
+      await ref.read(runViewModelProvider.notifier).start();
+    } finally {
+      if (mounted) setState(() => _starting = false);
+    }
+    if (!mounted) return;
+    final after = ref.read(runViewModelProvider);
+    if (after.isActive) {
+      context.push(recordPath);
+    } else if (after.error != null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(after.error!)));
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -81,14 +109,20 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         context.go(runResultPath(next));
       }
     });
+    final run = ref.watch(runViewModelProvider);
     return Scaffold(
       backgroundColor: context.lr.bg,
+      // The lanes run under the floating dock; each ends its content with dockClearance().
+      extendBody: true,
       body: widget.child,
-      bottomNavigationBar: LaneNav(
+      bottomNavigationBar: LrDock(
         current: widget.lane,
+        runActive: run.isActive || run.status == RecorderStatus.stopping,
+        runBusy: _starting,
+        onRun: _startOrOpenRun,
         onSelect: (i) {
-          // Opening the board asks the server again (review B1); the other lanes keep their state.
-          if (i == 1) ref.invalidate(weeklyLeaderboardProvider);
+          // Opening the board asks the server again (review B1); the other tabs keep their state.
+          if (i == 2) ref.invalidate(weeklyLeaderboardProvider);
           // Back on the map: ask whether something new arrived for the bell (there is no push in Phase 1a).
           if (i == 0 && ref.exists(unreadCountProvider)) unawaited(ref.read(unreadCountProvider.notifier).refresh());
           if (i != widget.lane) widget.onSelectLane(i);

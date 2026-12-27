@@ -19,7 +19,13 @@ class RunViewModel extends Notifier<RecordingSnapshot> {
   }
 
   /// Called only when the user taps Start.
-  Future<void> start() => ref.read(runRepositoryProvider).start();
+  Future<void> start() async {
+    final repo = ref.read(runRepositoryProvider);
+    await repo.start();
+    // The snapshot stream delivers asynchronously; take the state now so the caller can open the run screen
+    // right away (the dock's RUN button checks isActive straight after this).
+    state = repo.current;
+  }
   Future<void> pause() => ref.read(runRepositoryProvider).pause();
   Future<void> resume() => ref.read(runRepositoryProvider).resume();
   Future<void> stop() => ref.read(runRepositoryProvider).stop();

@@ -30,6 +30,9 @@ perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\.\d+;/IPHONEOS_DEPLOYMENT_TAR
 # Background location and the permission texts (keeps your own Info.plist edits).
 python3 "$HERE/tool/patch_ios.py" "$HERE/ios/Runner/Info.plist"
 
+# App icon, themed icon, status-bar icon and splash, from branding/ (committed).
+bash "$HERE/tool/apply_branding.sh"
+
 # Android Studio / IntelliJ project files. Without the Dart module file the IDE does not
 # treat lib/ as part of the project and refuses to run lib/main.dart ("Entrypoint isn't
 # within the current project"). Only copied when missing, so the user's own IDE settings

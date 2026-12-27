@@ -5,15 +5,19 @@ import '../../core/format.dart';
 import '../../core/theme.dart';
 import '../../data/models/api_exception.dart';
 import '../auth/auth_view_model.dart';
+import '../core/dock.dart';
 import '../core/widgets.dart';
 import 'leaderboard_view_model.dart';
 
-/// Lane 2: THE BOARD, cells held right now (that is what the server counts; see review follow-up 2).
+/// THE BOARD, cells held right now (that is what the server counts; see review follow-up 2).
 class LeaderboardScreen extends ConsumerWidget {
-  const LeaderboardScreen({super.key, this.embedded = false});
+  const LeaderboardScreen({super.key, this.embedded = false, this.banner});
 
-  /// True inside the BOARD lane's hub, which draws the title and the tabs itself.
+  /// True when a parent draws the title itself.
   final bool embedded;
+
+  /// Drawn under the title, above the lane-up card (the board puts the rivals banner here).
+  final Widget? banner;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -112,7 +116,7 @@ class LeaderboardScreen extends ConsumerWidget {
         },
         child: SingleChildScrollView(
           physics: const AlwaysScrollableScrollPhysics(),
-          padding: EdgeInsets.only(top: embedded ? 8 : 22, bottom: 20),
+          padding: EdgeInsets.only(top: embedded ? 8 : 22, bottom: dockClearance(context)),
           child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -142,6 +146,7 @@ class LeaderboardScreen extends ConsumerWidget {
               ],
             )),
             const SizedBox(height: 14),
+            if (banner != null) ...[_pad(banner!), const SizedBox(height: 14)],
             if (offline && board != null) ...[_pad(const OfflineBanner()), const SizedBox(height: 14)],
             body,
           ],

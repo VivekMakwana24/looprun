@@ -124,6 +124,7 @@ class RunCardView extends StatelessWidget {
                   ),
                   child: Text(status, style: LrText.label(13, color: c.text2, tracking: 0.1)),
                 ),
+              if (isMine && status == null && !card.isProcessing) _VisibilityChip(card: card),
               if (!isMine && onMenu != null)
                 PopupMenuButton<RunCardAction>(
                   key: const Key('run_card_menu'),
@@ -150,6 +151,23 @@ class RunCardView extends StatelessWidget {
                 ),
             ],
           ),
+          if (card.title != null || card.description != null) ...[
+            const SizedBox(height: 12),
+            if (card.title != null)
+              Text(card.title!,
+                  key: const Key('run_card_title'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: LrText.display(24, color: c.text, height: 1.05)),
+            if (card.description != null) ...[
+              const SizedBox(height: 4),
+              Text(card.description!,
+                  key: const Key('run_card_description'),
+                  maxLines: 4,
+                  overflow: TextOverflow.ellipsis,
+                  style: LrText.body(14, color: c.text2, height: 1.4)),
+            ],
+          ],
           const SizedBox(height: 12),
           Row(
             children: [
@@ -271,6 +289,42 @@ class _CountChip extends StatelessWidget {
           const SizedBox(width: 6),
           Text('$count', style: LrText.body(15, weight: FontWeight.w600, color: color)),
         ],
+      ),
+    );
+  }
+}
+
+/// Who sees one of the caller's own runs, as the design's small chip on own cards.
+class _VisibilityChip extends StatelessWidget {
+  const _VisibilityChip({required this.card});
+  final RunCard card;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.lr;
+    final (label, icon) = switch (card.visibility) {
+      RunVisibility.private => ('ONLY YOU', Icons.lock_outline),
+      RunVisibility.public => ('EVERYONE', Icons.public),
+      _ => ('FOLLOWERS', Icons.group_outlined),
+    };
+    return Semantics(
+      label: 'Visible to ${label.toLowerCase()}',
+      excludeSemantics: true,
+      child: Container(
+        key: const Key('run_card_visibility'),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: card.isPrivate ? c.line : c.accent.withValues(alpha: 0.5)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 13, color: card.isPrivate ? c.muted : c.accentText),
+            const SizedBox(width: 4),
+            Text(label, style: LrText.label(12, color: card.isPrivate ? c.muted : c.accentText, tracking: 0.1)),
+          ],
+        ),
       ),
     );
   }

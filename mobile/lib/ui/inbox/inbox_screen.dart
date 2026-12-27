@@ -9,6 +9,7 @@ import '../../data/models/social_models.dart';
 import '../core/lr_page.dart';
 import '../core/paged_list_view.dart';
 import '../core/widgets.dart';
+import '../map/map_view_model.dart';
 import 'inbox_view_model.dart';
 
 /// The words of one notification. Pure, so it can be tested without a widget.
@@ -80,6 +81,9 @@ class InboxScreen extends ConsumerWidget {
     final state = ref.watch(inboxViewModelProvider);
     final vm = ref.read(inboxViewModelProvider.notifier);
     final unread = ref.watch(unreadCountProvider) ?? state.items.where((i) => !i.read).length;
+    // Worked out on the phone from the map's own cells (the server sends strength only to their owner); only
+    // while the map is alive, so opening the inbox never starts a map load of its own.
+    final fading = ref.exists(mapViewModelProvider) ? ref.watch(mapViewModelProvider.select((s) => s.fadingCount)) : 0;
     return LrPage(
       title: 'INBOX',
       actions: [
@@ -105,6 +109,12 @@ class InboxScreen extends ConsumerWidget {
         emptyTitle: 'Nothing yet',
         emptyText: 'When someone takes your cells, follows you, or reacts to a run, it shows up here.',
         separator: 8,
+        header: fading > 0
+            ? Padding(
+                padding: const EdgeInsets.only(bottom: 8),
+                child: _FadingRow(count: fading, onTap: () => context.canPop() ? context.pop() : context.go(homePath)),
+              )
+            : null,
         itemBuilder: (context, n) => _NotificationRow(
           key: Key('notification_${n.id}'),
           item: n,
@@ -173,6 +183,56 @@ class _NotificationRow extends StatelessWidget {
                     ),
                 ],
               ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// "N cells fading": the caller's own cells in view on the map that have lost more than half of their hold.
+class _FadingRow extends StatelessWidget {
+  const _FadingRow({required this.count, required this.onTap});
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final c = context.lr;
+    final title = count == 1 ? '1 cell is fading' : '$count cells are fading';
+    return Semantics(
+      button: true,
+      label: '$title. Run them again before they go. Opens the map.',
+      excludeSemantics: true,
+      child: Material(
+        color: c.accent.withValues(alpha: 0.1),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: BorderSide(color: c.accent.withValues(alpha: 0.4)),
+        ),
+        child: InkWell(
+          key: const Key('inbox_fading_row'),
+          onTap: onTap,
+          customBorder: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+          child: Padding(
+            padding: const EdgeInsets.all(14),
+            child: Row(
+              children: [
+                Icon(Icons.hexagon_outlined, color: c.accentText, size: 24),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(title, style: LrText.body(15, weight: FontWeight.w600, color: c.text)),
+                      const SizedBox(height: 2),
+                      Text('Run them again before they go.', style: LrText.body(13, color: c.text2)),
+                    ],
+                  ),
+                ),
+                Icon(Icons.chevron_right, color: c.muted),
+              ],
             ),
           ),
         ),

@@ -9,7 +9,7 @@ from uuid import UUID
 from fastapi import APIRouter, Depends, Query, Response
 from pymongo.errors import DuplicateKeyError
 
-from . import auth, profanity, social
+from . import auth, profanity, runview, social
 from . import engine_adapter as eng
 from .api import errs
 from .cards import block_ids, build_cards, count_kudos, event_cutoff
@@ -31,7 +31,10 @@ from .models import (
     ReportRequest,
     Rival,
     Rivalry,
+    RouteOut,
+    RunCard,
     RunPage,
+    RunUpdate,
     TakeBack,
     UnreadCount,
     UserList,
@@ -230,6 +233,18 @@ async def my_rivals(user: dict = Depends(social.reader), res: Resources = Depend
 
 
 # ---------------------------------------------------------------- feed and run history
+def _published_q(res: Resources, now: int) -> dict:
+    """Others' runs that are out: past the publish delay (counted from processing, or from the moment the owner
+    made a private run visible again), not private, and from phase 1a on."""
+    cut = now - res.settings.publish_delay_seconds * 1000
+    return {
+        "processed_at": {"$lte": cut},
+        "claimed_cells": {"$exists": True},  # runs from before phase 1a are never shown to others
+        "visibility": {"$ne": "private"},
+        "$or": [{"visible_from": {"$exists": False}}, {"visible_from": {"$lte": cut}}],
+    }
+
+
 def _before(c: list | None, field: str) -> dict:
     """Mongo condition for 'sorts after the cursor' on (field desc, _id desc)."""
     if not c:
@@ -252,11 +267,8 @@ async def feed(
     live = await social.live_users(res, followees)
     gone = await social.blocked_with(res, me, live)
     ids = sorted(set(live) - gone)[: s.social_max_following]
-    published = {
-        "user_id": {"$in": ids},
-        "processed_at": {"$lte": now - s.publish_delay_seconds * 1000},
-        "claimed_cells": {"$exists": True},  # runs from before phase 1a are never shown to others
-    }
+    published = _published_q(res, now)
+    published["user_id"] = {"$in": ids}
     parts: list[dict] = [{"$or": [{"user_id": me}, published]}]
     if c:
         parts.append(_before(c, "processed_at"))
@@ -273,6 +285,113 @@ async def feed(
         items=await build_cards(res, me, rows),
         next_cursor=social.encode_cursor(rows[-1]["processed_at"], rows[-1]["_id"]) if more else None,
     )
+
+
+@router.get("/feed/discover", response_model=RunPage, responses=errs(401, 403, 422, 429))
+async def discover(
+    limit: int | None = None,
+    cursor: str | None = None,
+    user: dict = Depends(social.reader),
+    res: Resources = Depends(auth.get_res),
+) -> RunPage:
+    """The Discover wall: what GET /feed shows, plus runs their owners shared with everybody (visibility public),
+    newest first. Same card rules: no GPS, home-zone cells left out, blocked users and hidden runs never."""
+    s, me, now = res.settings, user["_id"], res.clock()
+    n = social.parse_limit(limit)
+    c = social.decode_cursor(cursor, 2)
+    followees = [f["followee_id"] async for f in res.db.follows.find({"follower_id": me}, {"followee_id": 1})]
+    live_followees = set(await social.live_users(res, followees))
+    others: dict = _published_q(res, now)
+    others["$and"] = [{"$or": [{"user_id": {"$in": sorted(live_followees)}}, {"visibility": "public"}]}]
+    blocked = await block_ids(res, me)
+    others["user_id"] = {"$nin": sorted(blocked | {me})}
+    parts: list[dict] = [{"$or": [{"user_id": me}, others]}]
+    if c:
+        parts.append(_before(c, "processed_at"))
+    q = {
+        "status": "accepted",
+        "hidden": {"$ne": True},
+        "processed_at": {"$gte": now - s.feed_window_days * DAY_MS},
+        "$and": parts,
+    }
+    rows: list[dict] = []
+    more = False
+    owners_ok: dict[str, bool] = {}
+    async for r in res.db.runs.find(q).sort([("processed_at", -1), ("_id", -1)]):
+        o = r["user_id"]
+        if o not in owners_ok:  # public runs of strangers: the owner must be a live account
+            owners_ok[o] = o == me or o in live_followees or bool(await social.live_users(res, [o]))
+        if not owners_ok[o]:
+            continue
+        if len(rows) == n:
+            more = True
+            break
+        rows.append(r)
+    return RunPage(
+        items=await build_cards(res, me, rows),
+        next_cursor=social.encode_cursor(rows[-1]["processed_at"], rows[-1]["_id"]) if more and rows else None,
+    )
+
+
+def clean_line(raw: str, most: int) -> str | None:
+    """A title or description: trimmed, NFC, at most `most` characters, no control characters ('' clears it)."""
+    text = " ".join(raw.split()) if most <= runview.TITLE_MAX else raw.strip()
+    if len(text) > most or any(unicodedata.category(ch) in {"Cc", "Cs"} and ch != "\n" for ch in text):
+        return None
+    return unicodedata.normalize("NFC", text)
+
+
+@router.patch("/runs/{run_id}", response_model=RunCard, responses=errs(401, 403, 404, 422, 429))
+async def update_run(
+    run_id: UUID, body: RunUpdate, user: dict = Depends(auth.current_user), res: Resources = Depends(auth.get_res)
+) -> RunCard:
+    """The owner names their run and chooses who sees it (design v2, WP3 and WP4). Only the owner; any other
+    caller gets the same 404 as an unknown run."""
+    s, me, rid = res.settings, user["_id"], str(run_id)
+    await social.limited(res, "run_edit", me, s.social_comment_rate, 3600)
+    run = await res.db.runs.find_one({"_id": rid})
+    if run is None or run["user_id"] != me:
+        raise social.not_found()
+    sets: dict = {}
+    for field, most in (("title", runview.TITLE_MAX), ("description", runview.DESCRIPTION_MAX)):
+        raw = getattr(body, field)
+        if raw is None:
+            continue
+        text = clean_line(raw, most)
+        if text is None:
+            raise social.err(422, "bad_text", f"A {field} has at most {most} characters and no control characters")
+        if text and not profanity.is_allowed(text, s.profanity_list_path):
+            raise social.err(422, "text_rejected", f"This {field} cannot be used")
+        sets[field] = text
+    if body.visibility is not None:
+        if runview.visibility_of(run) == "private" and body.visibility != "private":
+            sets["visible_from"] = res.clock()  # the publish delay starts again: no surprise reveal of an old run
+        sets["visibility"] = body.visibility
+    if body.route_shared is not None:
+        sets["route_shared"] = body.route_shared
+    if sets:
+        await res.db.runs.update_one({"_id": rid}, {"$set": sets})
+        run.update(sets)
+    return RunCard(**(await build_cards(res, me, [run]))[0])
+
+
+@router.get("/runs/{run_id}/route", response_model=RouteOut, responses=errs(401, 403, 404, 422, 429))
+async def run_route(
+    run_id: UUID, user: dict = Depends(social.reader), res: Resources = Depends(auth.get_res)
+) -> RouteOut:
+    """A shared route (design v2, WP4): only runs the viewer may see (followers or public, after the publish
+    delay) whose owner turned route sharing on. Simplified to 25 m, first and last 200 m cut, nothing inside the
+    owner's home zones, for the owner too (it is what others see). Not shared, or no route kept: the same 404."""
+    me = user["_id"]
+    run = await social.visible_run(res, me, str(run_id))
+    if not run.get("route_shared") or not run.get("route"):
+        raise social.not_found()
+    owner = await res.db.users.find_one({"_id": run["user_id"]}, {"home_zones": 1}) or {}
+    zones = [(z["lat"], z["lng"], z["radius_m"]) for z in owner.get("home_zones", [])]
+    points = runview.shared_route(run["route"], zones)
+    if not points:
+        raise social.not_found()
+    return RouteOut(points=points)
 
 
 @router.get("/runs", response_model=RunPage, responses=errs(401, 403, 422, 429))

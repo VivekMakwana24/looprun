@@ -34,6 +34,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # The hexagon runner logo (made by tool/make_icons.py from branding/icon_source.png).
+  assets:
+    - branding/app/logo.png
   # Bundled fonts (SIL OFL, see assets/fonts/*/OFL.txt). No google_fonts package, nothing is downloaded at run time.
   fonts:
     - family: Barlow

@@ -6,7 +6,8 @@ import '../../core/format.dart';
 import '../../core/routes.dart';
 import '../../core/theme.dart';
 import '../../data/models/models.dart';
-import '../../domain/recorder/run_recorder.dart';
+import '../core/dock.dart';
+import '../core/logo.dart';
 import '../core/report_dialog.dart';
 import '../battles/battles_view_model.dart';
 import '../battles/take_back_sheet.dart';
@@ -22,7 +23,7 @@ class _Signal extends ChangeNotifier {
   void fire() => notifyListeners();
 }
 
-/// Lane 1: the map with the cells, my numbers and the start button.
+/// Dock tab MAP: the map with the cells and my numbers. The RUN button is in the dock.
 class MapScreen extends ConsumerStatefulWidget {
   const MapScreen({super.key});
 
@@ -32,7 +33,6 @@ class MapScreen extends ConsumerStatefulWidget {
 
 class _MapScreenState extends ConsumerState<MapScreen> {
   final _Signal _recenter = _Signal();
-  bool _starting = false;
 
   @override
   void dispose() {
@@ -77,25 +77,6 @@ class _MapScreenState extends ConsumerState<MapScreen> {
     if (reason == null || !mounted) return;
     final message = await ref.read(mapViewModelProvider.notifier).reportCell(cell.id, reason);
     _toast(message);
-  }
-
-  /// START RUN: asks for permission and starts recording, then opens the live run screen.
-  /// While a run is active the same button leads back to it.
-  Future<void> _startOrOpenRun() async {
-    final run = ref.read(runViewModelProvider);
-    if (run.isActive || run.status == RecorderStatus.stopping) {
-      context.push(recordPath);
-      return;
-    }
-    if (_starting) return;
-    setState(() => _starting = true);
-    try {
-      await ref.read(runViewModelProvider.notifier).start();
-    } finally {
-      if (mounted) setState(() => _starting = false);
-    }
-    if (!mounted) return;
-    if (ref.read(runViewModelProvider).isActive) context.push(recordPath);
   }
 
   @override
@@ -163,7 +144,7 @@ class _MapScreenState extends ConsumerState<MapScreen> {
                     ),
                   ),
                 ),
-              _Sheet(starting: _starting, onStart: _startOrOpenRun),
+              const _Sheet(),
             ],
           ),
         ),
@@ -233,7 +214,7 @@ class _TopStats extends ConsumerWidget {
         children: [
           Row(
             children: [
-              Icon(Icons.refresh, size: 26, color: c.accentText),
+              const LooprunLogo(size: 32),
               const SizedBox(width: 8),
               Expanded(
                 child: FittedBox(
@@ -311,10 +292,10 @@ class _Legend extends StatelessWidget {
 }
 
 /// The bottom sheet: notices, the start button and the hint line.
+/// The sheet above the dock: news about this area (uploads, cells taken, fading cells) and a start error.
+/// The RUN button itself lives in the dock.
 class _Sheet extends ConsumerWidget {
-  const _Sheet({required this.starting, required this.onStart});
-  final bool starting;
-  final VoidCallback onStart;
+  const _Sheet();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -324,8 +305,17 @@ class _Sheet extends ConsumerWidget {
     final uploads = ref.watch(uploadSummaryProvider);
     final fading = map.fadingCount;
     final lostCount = ref.watch(takeBackViewModelProvider.select((s) => s.cells.length));
-    final active = run.isActive || run.status == RecorderStatus.stopping;
     final error = run.error;
+    final hasNews = map.offline ||
+        !uploads.isEmpty ||
+        lostCount > 0 ||
+        fading > 0 ||
+        map.loadFailed ||
+        map.loading ||
+        map.notice != null ||
+        error != null;
+    // Nothing to tell: no sheet, only room for the dock so the map stays open.
+    if (!hasNews) return SizedBox(height: dockClearance(context));
 
     return Container(
       decoration: BoxDecoration(
@@ -333,7 +323,7 @@ class _Sheet extends ConsumerWidget {
         borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         border: Border(top: BorderSide(color: c.line)),
       ),
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+      padding: EdgeInsets.fromLTRB(16, 16, 16, dockClearance(context) - 8),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -408,14 +398,14 @@ class _Sheet extends ConsumerWidget {
             ),
             const SizedBox(height: 12),
           ],
-          _StartButton(active: active, busy: starting, onTap: onStart),
-          const SizedBox(height: 12),
-          Text(
-            error ?? 'Run a closed loop. Every cell inside becomes yours.',
-            key: const Key('start_hint'),
-            textAlign: TextAlign.center,
-            style: LrText.body(13, color: error == null ? c.muted : c.danger, height: 1.35),
-          ),
+          // Why the last start failed (no permission, no GPS). The RUN button is in the dock.
+          if (error != null)
+            Text(
+              error,
+              key: const Key('start_hint'),
+              textAlign: TextAlign.center,
+              style: LrText.body(13, color: c.danger, height: 1.35),
+            ),
         ],
       ),
     );
@@ -522,84 +512,4 @@ class _FadingHexPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _FadingHexPainter old) => old.color != color;
-}
-
-/// The big start button: start-line ticks, "ON YOUR MARKS / START RUN", an arrow in a disc.
-class _StartButton extends StatelessWidget {
-  const _StartButton({required this.active, required this.busy, required this.onTap});
-
-  /// A run is being recorded: the button leads back to it.
-  final bool active;
-  final bool busy;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final c = context.lr;
-    return LrBox(
-      key: const Key('start_run_button'),
-      onTap: busy ? null : onTap,
-      color: c.accent,
-      radius: 22,
-      height: 72,
-      padding: const EdgeInsets.only(left: 16, right: 14),
-      alignment: null,
-      semanticLabel: active ? 'Back to your run' : 'Start run',
-      child: Row(
-        children: [
-          SizedBox(width: 6, height: 44, child: CustomPaint(painter: _TicksPainter(c.onAccent))),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  active ? 'RUN IN PROGRESS' : (busy ? 'GET SET' : 'ON YOUR MARKS'),
-                  style: LrText.label(12, color: c.onAccent, height: 1),
-                ),
-                const SizedBox(height: 3),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    active ? 'BACK TO RUN' : 'START RUN',
-                    style: LrText.display(32, color: c.onAccent, tracking: 0.02, height: 0.95),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Container(
-            width: 46,
-            height: 46,
-            decoration: BoxDecoration(color: c.onAccent, shape: BoxShape.circle),
-            child: busy
-                ? Padding(
-                    padding: const EdgeInsets.all(13),
-                    child: CircularProgressIndicator(strokeWidth: 2.5, color: c.accent),
-                  )
-                : Icon(Icons.arrow_forward, size: 24, color: c.accent),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// The start line: 6 px wide, dashes of 6 px with 6 px gaps.
-class _TicksPainter extends CustomPainter {
-  _TicksPainter(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final paint = Paint()..color = color;
-    for (var y = 0.0; y < size.height; y += 12) {
-      canvas.drawRect(Rect.fromLTWH(0, y, size.width, 6), paint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _TicksPainter old) => old.color != color;
 }
