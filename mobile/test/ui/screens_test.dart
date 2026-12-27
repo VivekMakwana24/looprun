@@ -324,7 +324,7 @@ void main() {
       expect(find.bySemanticsLabel('Pause run'), findsOneWidget);
 
       h.location.emit(const GeoFix(lat: 50.0, lng: 8.7, t: 1, acc: 6));
-      h.location.emit(const GeoFix(lat: 50.003, lng: 8.7, t: 2, acc: 6));
+      h.location.emit(const GeoFix(lat: 50.003, lng: 8.7, t: 120001, acc: 6));
       await pumpABit(tester);
       expect(find.text('GPS ±6 m'), findsOneWidget);
       expect(find.text('to close the loop'), findsOneWidget);
@@ -346,13 +346,27 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('on a battery-optimised phone the run screen offers the battery settings', (tester) async {
+      final h = Harness();
+      h.permissions.batteryLimited = true;
+      final c = await pumpScreen(tester, h, const RunScreen());
+      unawaited(c.read(runViewModelProvider.notifier).start());
+      await pumpABit(tester);
+      expect(find.text(batteryNotice), findsOneWidget);
+      await tester.tap(find.byKey(const Key('open_battery_settings')));
+      await pumpABit(tester);
+      expect(h.permissions.batterySettingsOpened, 1);
+      unawaited(c.read(runViewModelProvider.notifier).stop());
+      await pumpABit(tester, 10);
+    });
+
     testWidgets('a failed save shows the error with try again instead of SAVING (review B2)', (tester) async {
       final h = Harness();
       final c = await pumpScreen(tester, h, const RunScreen());
       unawaited(c.read(runViewModelProvider.notifier).start());
       await pumpABit(tester);
       h.location.emit(const GeoFix(lat: 50.0, lng: 8.7, t: 1, acc: 6));
-      h.location.emit(const GeoFix(lat: 50.003, lng: 8.7, t: 2, acc: 6));
+      h.location.emit(const GeoFix(lat: 50.003, lng: 8.7, t: 120001, acc: 6));
       await pumpABit(tester);
       h.store.failMarkFinished = 1;
       await tester.tap(find.byKey(const Key('stop_run_button')));
@@ -374,7 +388,7 @@ void main() {
       unawaited(c.read(runViewModelProvider.notifier).start());
       await pumpABit(tester);
       h.location.emit(const GeoFix(lat: 50.0, lng: 8.7, t: 1, acc: 6));
-      h.location.emit(const GeoFix(lat: 50.003, lng: 8.7, t: 2, acc: 6));
+      h.location.emit(const GeoFix(lat: 50.003, lng: 8.7, t: 120001, acc: 6));
       await pumpABit(tester);
 
       expect(tester.getSize(find.byKey(const Key('run_map_button'))).height, greaterThanOrEqualTo(48));

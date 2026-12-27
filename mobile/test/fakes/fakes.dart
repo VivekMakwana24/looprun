@@ -154,6 +154,7 @@ class FakeApiService with FakeSocialApi implements ApiService {
 
 class FakeLocationService implements LocationService {
   bool enabled = true;
+  bool precise = true;
   GeoFix position = const GeoFix(lat: 50.0, lng: 8.7, t: 1, acc: 5);
   final StreamController<GeoFix> controller = StreamController<GeoFix>.broadcast();
 
@@ -166,13 +167,24 @@ class FakeLocationService implements LocationService {
   @override
   Future<GeoFix> currentPosition() async => position;
 
+  @override
+  Future<bool> isPrecise() async => precise;
+
   void emit(GeoFix fix) => controller.add(fix);
 }
 
 class FakePermissionService implements PermissionService {
   bool granted = true;
   bool notifications = true;
+  bool batteryLimited = false;
+  int batterySettingsOpened = 0;
   int requests = 0;
+
+  @override
+  Future<bool> batteryRestricted() async => batteryLimited;
+
+  @override
+  Future<void> openBatterySettings() async => batterySettingsOpened++;
 
   @override
   Future<bool> notificationsAllowed() async => notifications;

@@ -177,3 +177,29 @@ def test_short_run_under_window_checked_for_vehicle_speed(speed, expected):
     fx = line(10, speed, dt=3)  # 27 s, shorter than the 60 s window
     assert fx[-1].t - fx[0].t < 60_000
     assert ("vehicle_speed" in codes(process_run(fx))) is expected
+
+
+# ---- every run is a run (Dec 19 lake run) ------------------------------------------------
+
+def test_a_straight_run_that_never_closes_a_loop_still_has_distance_and_time():
+    fx = line(240, 3)  # 20 minutes north at 3 m/s, never coming back
+    r = process_run(fx)
+    assert r.loops == [] and r.cells == []
+    assert r.distance_m == pytest.approx(239 * 15, rel=0.01)
+    assert r.moving_seconds == 239 * 5
+    assert r.status == "accepted"
+
+
+def test_fixes_of_30_to_50_m_accuracy_count_for_distance_but_not_for_loops():
+    fx = [replace(f, acc=40.0) for f in line(60, 3)]
+    r = process_run(fx)
+    assert r.distance_m == pytest.approx(59 * 15, rel=0.01)
+    assert r.moving_seconds == 59 * 5
+    assert "too_few_fixes" in codes(r)  # loops still need the stricter accuracy
+
+
+def test_a_gps_glitch_does_not_add_to_the_distance():
+    fx = line(20, 3)
+    fx[10] = replace(fx[10], lat=fx[10].lat + 0.02)  # 2 km off for one fix
+    r = process_run(fx)
+    assert r.distance_m == pytest.approx(19 * 15, rel=0.01)

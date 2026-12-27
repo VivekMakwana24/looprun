@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:flutter_foreground_task/flutter_foreground_task.dart';
 
@@ -13,6 +14,14 @@ abstract class PermissionService {
   /// Whether Looprun may show notifications (Android 13+ asks). Never prompts. The recording
   /// notification and its Stop button only appear when this is true.
   Future<bool> notificationsAllowed();
+
+  /// Android: true when battery optimisation still applies to Looprun. Some phones (Xiaomi, Samsung, OnePlus
+  /// and others) then pause or kill even a foreground service with the screen off, and the run loses GPS
+  /// points. False on iOS and when it cannot be checked. Never prompts.
+  Future<bool> batteryRestricted();
+
+  /// Opens the system list where the user can let Looprun run without battery optimisation.
+  Future<void> openBatterySettings();
 }
 
 class DevicePermissionService implements PermissionService {
@@ -46,5 +55,22 @@ class DevicePermissionService implements PermissionService {
     } catch (_) {
       return true; // unknown: do not warn about something we could not check
     }
+  }
+
+  @override
+  Future<bool> batteryRestricted() async {
+    if (defaultTargetPlatform != TargetPlatform.android) return false;
+    try {
+      return !await FlutterForegroundTask.isIgnoringBatteryOptimizations;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> openBatterySettings() async {
+    try {
+      await FlutterForegroundTask.openIgnoreBatteryOptimizationSettings();
+    } catch (_) {}
   }
 }

@@ -132,6 +132,43 @@ def square_loop(
     ]
 
 
+def straight_run(
+    lat: float, lng: float, km: float = 1.5, speed: float = 3.0
+) -> list[dict]:
+    """A one-way run north that never closes a loop; every other fix has 40 m accuracy."""
+    n = round(km * 1000 / (speed * 5))
+    t0 = int(time.time() * 1000) - n * 5000 - 30_000
+    return [
+        {
+            "lat": lat + speed * 5 * i / 111_320.0,
+            "lng": lng,
+            "t": t0 + i * 5000,
+            "acc": 40.0 if i % 2 else 6.0,
+            "mock": False,
+        }
+        for i in range(n + 1)
+    ]
+
+
+def upload_and_wait(base: str, tok: str, fixes: list[dict]) -> tuple[int, dict]:
+    run_id = str(uuid.uuid4())
+    body = {
+        "id": run_id,
+        "started_at": fixes[0]["t"],
+        "ended_at": fixes[-1]["t"],
+        "fixes": fixes,
+    }
+    st, _, _ = call(base, "POST", "/v1/runs", body, tok)
+    run: dict = {}
+    for _ in range(60):
+        _, raw, _ = call(base, "GET", f"/v1/runs/{run_id}", token=tok)
+        run = as_json(raw) or {}
+        if run.get("status") != "processing":
+            break
+        time.sleep(1)
+    return st, run
+
+
 def dev_flow(base: str, lat: float, lng: float) -> None:
     name = "smoke" + uuid.uuid4().hex[:6]
     st, raw, _ = call(base, "POST", "/v1/auth/google", {"id_token": f"dev:{name}"})
@@ -189,6 +226,19 @@ def dev_flow(base: str, lat: float, lng: float) -> None:
             "the claimed cells are on the map as mine",
             st == 200 and len(mine) >= claimed > 0,
             f"{st} mine={len(mine)}",
+        )
+
+        st, straight = upload_and_wait(base, tok, straight_run(lat + 0.02, lng))
+        dist = float(straight.get("distance_m") or 0)
+        check(
+            "a run that never closes a loop keeps its distance and time",
+            st == 202
+            and straight.get("status") == "accepted"
+            and dist > 1400
+            and int(straight.get("moving_seconds") or 0) > 0
+            and int(straight.get("cells_claimed") or 0) == 0,
+            f"{st} status={straight.get('status')} distance={dist:.0f} "
+            f"moving={straight.get('moving_seconds')} cells={straight.get('cells_claimed')}",
         )
 
         for path in (

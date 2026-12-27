@@ -27,6 +27,8 @@ if [ ! -d "$HERE/ios" ]; then
 fi
 perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\.\d+;/IPHONEOS_DEPLOYMENT_TARGET = 15.5;/g' \
   "$HERE/ios/Runner.xcodeproj/project.pbxproj"
+# Background location and the permission texts (keeps your own Info.plist edits).
+python3 "$HERE/tool/patch_ios.py" "$HERE/ios/Runner/Info.plist"
 
 # App icon, themed icon, status-bar icon and splash, from branding/ (committed).
 bash "$HERE/tool/apply_branding.sh"
