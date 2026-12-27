@@ -388,7 +388,7 @@ void main() {
       unawaited(c.read(runViewModelProvider.notifier).start());
       await pumpABit(tester);
       h.location.emit(const GeoFix(lat: 50.0, lng: 8.7, t: 1, acc: 6));
-      h.location.emit(const GeoFix(lat: 50.003, lng: 8.7, t: 2, acc: 6));
+      h.location.emit(const GeoFix(lat: 50.003, lng: 8.7, t: 120001, acc: 6));
       await pumpABit(tester);
 
       expect(tester.getSize(find.byKey(const Key('run_map_button'))).height, greaterThanOrEqualTo(48));
