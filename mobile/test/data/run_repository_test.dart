@@ -408,15 +408,42 @@ void main() {
     await repo.stop();
   });
 
-  test('the notification says Paused while paused and Recording again after resume (review F3)', () async {
+  test('the notification says Paused while paused and Running again after resume (review F3)', () async {
     await repo.start();
     await repo.pause();
     await settle();
-    expect(foreground.texts.last, pausedNotificationText);
+    expect(foreground.lastNotice!.paused, isTrue);
+    expect(foreground.lastNotice!.title, startsWith('Paused'));
     await repo.resume();
     await settle();
-    expect(foreground.texts.last, isNot(pausedNotificationText));
+    expect(foreground.lastNotice!.paused, isFalse);
+    expect(foreground.lastNotice!.title, startsWith('Running'));
     await repo.stop();
+  });
+
+  test('the lock-screen notification follows the distance and time of the run', () async {
+    await repo.start();
+    location.emit(fix(50.0, 8.7, t: 1));
+    location.emit(fix(50.001, 8.7, t: 60001));
+    await settle(80);
+    final last = foreground.updates.last;
+    expect(last.distanceM, greaterThan(90));
+    expect(last.paused, isFalse);
+    expect(foreground.lastNotice!.title, contains(' m · '));
+    await repo.stop();
+  });
+
+  test('Pause, Resume and Stop in the notification act on the run', () async {
+    await repo.start();
+    foreground.controller.add(ForegroundAction.pause);
+    await settle();
+    expect(repo.current.status, RecorderStatus.paused);
+    foreground.controller.add(ForegroundAction.resume);
+    await settle();
+    expect(repo.current.status, RecorderStatus.recording);
+    foreground.controller.add(ForegroundAction.stop);
+    await settle(80);
+    expect(repo.current.isActive, isFalse);
   });
 
   test('with notifications switched off the runner is told, and the run still records (review F4)', () async {

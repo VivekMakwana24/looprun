@@ -4,6 +4,7 @@ import 'package:uuid/uuid.dart';
 
 import '../../domain/recorder/geo.dart';
 import '../../domain/recorder/gps_health.dart';
+import '../../domain/recorder/run_notification.dart';
 import '../../domain/recorder/run_recorder.dart';
 import '../db/run_store.dart';
 import '../models/models.dart';
@@ -26,7 +27,6 @@ const String approximateLocationMessage =
     'measured. Turn on Precise Location for Looprun in your phone settings, then start again.';
 const String batteryNotice =
     "Battery saving can pause GPS with the screen off. Tap here to set Looprun's battery use to Unrestricted.";
-const String pausedNotificationText = 'Paused. Open Looprun to resume or finish.';
 const String notificationsOffNotice =
     'Notifications are off for Looprun, so the recording notification and its Stop button are hidden. '
     'Your run is still recorded.';
@@ -97,7 +97,6 @@ class RunRepository {
   StreamSubscription<GeoFix>? _fixSub;
   StreamSubscription<ForegroundAction>? _actionSub;
   Timer? _timer;
-  GpsHealth _notified = GpsHealth.inactive;
   bool _starting = false;
 
   /// Database writes of fixes that are still in flight (the run is only finished after they complete).
@@ -153,12 +152,18 @@ class RunRepository {
       final runId = _recorder.runId!;
       await _store.createRun(runId, _recorder.startedAt!);
       createdRunId = runId;
-      await _foreground.start();
+      await _foreground.start(RunProgress.starting);
       _path.clear();
       _health.start(_nowMs());
-      _notified = GpsHealth.searching;
       _actionSub = _foreground.actions.listen((action) {
-        if (action == ForegroundAction.stop) unawaited(stop());
+        switch (action) {
+          case ForegroundAction.stop:
+            unawaited(stop());
+          case ForegroundAction.pause:
+            unawaited(pause());
+          case ForegroundAction.resume:
+            unawaited(resume());
+        }
       });
       // The notification (and its Stop button) only shows when notifications are allowed (review F4).
       var notificationsOn = true;
@@ -263,20 +268,28 @@ class RunRepository {
     if (!_snap.isActive) return;
     final health = _health.evaluate(_nowMs());
     _emit(_snap.copyWith(elapsedMs: _recorder.elapsedMs, health: health));
-    if (_recorder.status == RecorderStatus.paused) return; // the notification says "Paused"
-    if (health != _notified) {
-      _notified = health;
-      unawaited(_foreground.updateText(notificationTextFor(health)).catchError((Object _) {}));
-    }
+    _showProgress(health);
+  }
+
+  /// Puts the run's distance, time and pace on the lock screen (notification or Live Activity).
+  void _showProgress(GpsHealth health) {
+    final status = _recorder.status;
+    if (status != RecorderStatus.recording && status != RecorderStatus.paused) return;
+    final progress = RunProgress(
+      distanceM: _recorder.distanceM,
+      elapsedMs: _recorder.elapsedMs,
+      paused: status == RecorderStatus.paused,
+      health: health,
+    );
+    unawaited(_foreground.update(progress).catchError((Object _) {}));
   }
 
   Future<void> pause() async {
     if (_recorder.status != RecorderStatus.recording) return;
     _recorder.pause();
     _emit(_snap.copyWith(status: RecorderStatus.paused, elapsedMs: _recorder.elapsedMs));
-    // The notification must not say "Recording" while paused (review F3). GPS stays on so resume is instant.
-    _notified = GpsHealth.inactive;
-    unawaited(_foreground.updateText(pausedNotificationText).catchError((Object _) {}));
+    // The notification must not say "Running" while paused (review F3). GPS stays on so resume is instant.
+    _showProgress(_health.evaluate(_nowMs()));
     final runId = _recorder.runId;
     if (runId != null) await _store.setRunState(runId, 'paused');
   }
@@ -285,9 +298,7 @@ class RunRepository {
     if (_recorder.status != RecorderStatus.paused) return;
     _recorder.resume();
     _emit(_snap.copyWith(status: RecorderStatus.recording));
-    final health = _health.evaluate(_nowMs());
-    _notified = health;
-    unawaited(_foreground.updateText(notificationTextFor(health)).catchError((Object _) {}));
+    _showProgress(_health.evaluate(_nowMs()));
     final runId = _recorder.runId;
     if (runId != null) await _store.setRunState(runId, 'recording');
   }
@@ -403,7 +414,6 @@ class RunRepository {
     _gpsRestartTimer?.cancel();
     _gpsRestartTimer = null;
     _health.stop();
-    _notified = GpsHealth.inactive;
     try {
       await _foreground.stop();
     } catch (_) {

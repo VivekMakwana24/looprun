@@ -11,6 +11,7 @@ import 'package:looprun/data/services/live_service.dart';
 import 'package:looprun/data/services/location_service.dart';
 import 'package:looprun/data/services/permission_service.dart';
 import 'package:looprun/data/upload/upload_queue.dart';
+import 'package:looprun/domain/recorder/run_notification.dart';
 import 'package:looprun/domain/recorder/run_recorder.dart';
 
 import 'social_fakes.dart';
@@ -203,19 +204,22 @@ class FakeForegroundService implements ForegroundService {
   int starts = 0;
   int stops = 0;
   bool failStart = false;
-  final List<String> texts = [];
+  final List<RunProgress> updates = [];
   final StreamController<ForegroundAction> controller =
       StreamController<ForegroundAction>.broadcast();
 
+  /// What the Android notification would show after the last update.
+  RunNotice? get lastNotice => updates.isEmpty ? null : runNoticeFor(updates.last);
+
   @override
-  Future<void> start() async {
+  Future<void> start(RunProgress progress) async {
     if (failStart) throw StateError('no service');
     starts++;
   }
 
   @override
-  Future<void> updateText(String text) async {
-    texts.add(text);
+  Future<void> update(RunProgress progress) async {
+    updates.add(progress);
   }
 
   @override

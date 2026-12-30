@@ -26,6 +26,7 @@ import 'services/api_service.dart';
 import 'services/foreground_service.dart';
 import 'services/google_auth_service.dart';
 import 'services/link_service.dart';
+import 'services/live_activity.dart';
 import 'services/live_service.dart';
 import 'services/location_service.dart';
 import 'services/permission_service.dart';
@@ -66,8 +67,9 @@ final permissionServiceProvider =
 final locationServiceProvider =
     Provider<LocationService>((ref) => GeolocatorLocationService());
 
-final foregroundServiceProvider =
-    Provider<ForegroundService>((ref) => AndroidForegroundService());
+final foregroundServiceProvider = Provider<ForegroundService>((ref) => DeviceForegroundService(
+      liveActivity: defaultTargetPlatform == TargetPlatform.iOS ? ChannelLiveActivity() : null,
+    ));
 
 final liveServiceProvider =
     Provider<LiveService>((ref) => SocketLiveService(baseUrl: AppConfig.apiBaseUrl));
