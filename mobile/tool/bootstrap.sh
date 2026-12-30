@@ -29,6 +29,8 @@ perl -pi -e 's/IPHONEOS_DEPLOYMENT_TARGET = 1[0-4]\.\d+;/IPHONEOS_DEPLOYMENT_TAR
   "$HERE/ios/Runner.xcodeproj/project.pbxproj"
 # Background location and the permission texts (keeps your own Info.plist edits).
 python3 "$HERE/tool/patch_ios.py" "$HERE/ios/Runner/Info.plist"
+# The run on the lock screen and in the Dynamic Island: adds the RunActivity widget extension.
+python3 "$HERE/tool/patch_ios_live_activity.py" "$HERE/ios"
 
 # App icon, themed icon, status-bar icon and splash, from branding/ (committed).
 bash "$HERE/tool/apply_branding.sh"

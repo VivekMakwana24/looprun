@@ -151,6 +151,38 @@ jobs:
           if-no-files-found: error
           retention-days: 14
 
+  ios:
+    name: iOS build (simulator, Live Activity extension)
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
+        with:
+          flutter-version: "3.47.9"
+          channel: stable
+          cache: true
+      - name: Generate the iOS scaffold (adds the RunActivity widget extension)
+        working-directory: mobile
+        run: bash tool/bootstrap.sh
+      - name: Pub get and Drift code
+        working-directory: mobile
+        run: |
+          flutter pub get
+          dart run build_runner build --delete-conflicting-outputs
+      # Compiles the app, the looprun_live_activity plugin and the RunActivity extension. No signing: the
+      # real build is made in Xcode on a Mac with the developer's own team.
+      - name: Build for the iOS simulator
+        working-directory: mobile
+        run: flutter build ios --simulator --debug
+      - name: The Live Activity extension is inside the app
+        working-directory: mobile
+        run: |
+          APP=build/ios/iphonesimulator/Runner.app
+          test -d "$APP/PlugIns/RunActivity.appex" || { echo "::error::RunActivity.appex is not embedded in Runner.app"; ls -R "$APP" | head -50; exit 1; }
+          /usr/libexec/PlistBuddy -c 'Print :NSSupportsLiveActivities' "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c 'Print :NSExtension:NSExtensionPointIdentifier' "$APP/PlugIns/RunActivity.appex/Info.plist"
+
   docker:
     name: Docker build (server image) and end-to-end flow
     runs-on: ubuntu-latest

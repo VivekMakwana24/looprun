@@ -75,6 +75,22 @@ mode iOS suspends the app when the screen locks and a run gets no GPS points unt
 background updates in `runLocationSettings` (`lib/data/services/location_service.dart`); the blue location pill shows
 while a run records. Precise Location must be on: with approximate location the app refuses to start a run.
 
+## The run on the lock screen
+
+While a run records, the lock screen shows its distance, time and pace, like Strava:
+
+- **Android:** the foreground-service notification (`lib/data/services/foreground_service.dart`), on the
+  "Run in progress" channel (default importance, no sound, public on the lock screen). It updates every second
+  and has Pause/Resume and Stop buttons. The text comes from `runNoticeFor` in
+  `lib/domain/recorder/run_notification.dart`.
+- **iPhone (iOS 16.2+):** a Live Activity on the lock screen and in the Dynamic Island. The native side is the
+  local plugin `packages/looprun_live_activity` (method channel `looprun/live_activity`); the view is the
+  `RunActivity` widget extension in `ios_live_activity/`, which `tool/bootstrap.sh` adds to the Xcode project with
+  `tool/patch_ios_live_activity.py`. iOS ticks the clock itself; the app sends new figures at most every 5 s and
+  at once on pause and resume. On a Mac with an existing `ios/` folder run `bash tool/bootstrap.sh` (or the two
+  patch scripts) once, then build in Xcode: the extension takes the app's signing team, with the bundle id
+  `app.looprun.looprun.RunActivity`. Live Activities can be switched off per app in Settings > Looprun.
+
 ## Troubleshooting
 
 **"Build failed due to use of deleted Android v1 embedding"**

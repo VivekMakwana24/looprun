@@ -4,6 +4,8 @@
 - UIBackgroundModes contains "location": without it iOS suspends the app when the screen locks and a run
   gets no GPS points until the phone is unlocked (geolocator quietly leaves background updates off).
 - The location usage texts iOS shows in its permission prompt (kept if they are already set).
+- NSSupportsLiveActivities: lets the app show the run on the lock screen as a Live Activity (the widget
+  extension itself is added by tool/patch_ios_live_activity.py).
 
 Everything else in the file (GIDClientID, URL schemes, your own edits) is left as it is.
 Usage: python3 tool/patch_ios.py [path/to/Info.plist]
@@ -32,6 +34,9 @@ def patch(data: dict) -> list[str]:
         modes.append("location")
         data["UIBackgroundModes"] = modes
         changed.append("UIBackgroundModes += location")
+    if data.get("NSSupportsLiveActivities") is not True:
+        data["NSSupportsLiveActivities"] = True
+        changed.append("NSSupportsLiveActivities")
     for key, text in (
         ("NSLocationWhenInUseUsageDescription", WHEN_IN_USE),
         ("NSLocationAlwaysAndWhenInUseUsageDescription", ALWAYS),
