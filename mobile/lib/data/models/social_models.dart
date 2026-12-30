@@ -179,6 +179,7 @@ class RunCard {
     this.shape = const [],
     this.visibility = RunVisibility.followers,
     this.routeShared = false,
+    this.source = RunSource.app,
   });
 
   final String id;
@@ -216,6 +217,12 @@ class RunCard {
   /// True when GET /runs/{id}/route answers.
   final bool routeShared;
 
+  /// [RunSource.app] (recorded here) or [RunSource.strava] (imported). A Strava run is always private, and its
+  /// owner gets the whole route from GET /runs/{id}/route.
+  final String source;
+
+  bool get isFromStrava => source == RunSource.strava;
+
   bool get isPrivate => visibility == RunVisibility.private;
   bool get isPublic => visibility == RunVisibility.public;
 
@@ -246,6 +253,7 @@ class RunCard {
         ],
         visibility: RunVisibility.all.contains(j['visibility']) ? j['visibility'] as String : RunVisibility.followers,
         routeShared: j['route_shared'] == true,
+        source: j['source'] == RunSource.strava ? RunSource.strava : RunSource.app,
       );
 
   static String? _text(Object? v) => v is String && v.trim().isNotEmpty ? v : null;
@@ -271,6 +279,53 @@ class RunCard {
         shape: shape,
         visibility: visibility,
         routeShared: routeShared,
+        source: source,
+      );
+}
+
+/// Where a run came from (RunCard.source).
+abstract final class RunSource {
+  static const app = 'app';
+  static const strava = 'strava';
+}
+
+/// GET /strava: the caller's Strava connection.
+class StravaStatus {
+  const StravaStatus({
+    this.available = false,
+    this.connected = false,
+    this.athleteName,
+    this.lastImportAt,
+    this.importedRuns = 0,
+    this.needsReconnect = false,
+    this.claimsTerritory = true,
+  });
+
+  /// False when the server has no Strava app set up; the app then shows no Connect button.
+  final bool available;
+  final bool connected;
+  final String? athleteName;
+
+  /// Epoch ms of the last run that came in, or null.
+  final int? lastImportAt;
+  final int importedRuns;
+
+  /// Strava no longer accepts LoopRun's access: connect again.
+  final bool needsReconnect;
+
+  /// Whether runs from Strava claim cells on the shared map (a server setting).
+  final bool claimsTerritory;
+
+  factory StravaStatus.fromJson(Map<String, dynamic> j) => StravaStatus(
+        available: j['available'] == true,
+        connected: j['connected'] == true,
+        athleteName: j['athlete_name'] is String && (j['athlete_name'] as String).isNotEmpty
+            ? j['athlete_name'] as String
+            : null,
+        lastImportAt: j['last_import_at'] is num ? (j['last_import_at'] as num).toInt() : null,
+        importedRuns: j['imported_runs'] is num ? (j['imported_runs'] as num).toInt() : 0,
+        needsReconnect: j['needs_reconnect'] == true,
+        claimsTerritory: j['claims_territory'] != false,
       );
 }
 

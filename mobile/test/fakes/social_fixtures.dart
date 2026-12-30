@@ -24,6 +24,7 @@ RunCard card(
   List<(int, int)> shape = const [],
   String visibility = RunVisibility.followers,
   bool routeShared = false,
+  String source = RunSource.app,
 }) =>
     RunCard(
       id: id,
@@ -46,6 +47,7 @@ RunCard card(
       shape: shape,
       visibility: visibility,
       routeShared: routeShared,
+      source: source,
     );
 
 Map<String, dynamic> cardJson(String id) => {

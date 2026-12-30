@@ -173,6 +173,19 @@ class _RunEditSheetState extends State<_RunEditSheet> {
               decoration: deco('How did it go?'),
             ),
             const SizedBox(height: 10),
+            if (widget.card.isFromStrava)
+              Row(
+                key: const Key('run_edit_strava_private'),
+                children: [
+                  Icon(Icons.lock_outline, size: 18, color: c.muted),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text('From Strava. Strava only lets LoopRun show this run and its route to you.',
+                        style: LrText.body(13, color: c.text2, height: 1.3)),
+                  ),
+                ],
+              )
+            else ...[
             Text('WHO SEES IT', style: LrText.label(13, color: c.muted)),
             const SizedBox(height: 8),
             option(RunVisibility.followers, 'Followers', 'In the feed of people who follow you.', Icons.group_outlined),
@@ -194,6 +207,7 @@ class _RunEditSheetState extends State<_RunEditSheet> {
                 style: LrText.body(13, color: c.text2, height: 1.3),
               ),
             ),
+            ],
             if (_error != null)
               Padding(
                 padding: const EdgeInsets.only(top: 6),

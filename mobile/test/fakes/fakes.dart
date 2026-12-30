@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:looprun/data/db/run_store.dart';
 import 'package:looprun/data/models/api_exception.dart';
 import 'package:looprun/data/models/models.dart';
+import 'package:looprun/data/models/social_models.dart';
 import 'package:looprun/data/services/api_service.dart';
 import 'package:looprun/data/services/foreground_service.dart';
 import 'package:looprun/data/services/google_auth_service.dart';
@@ -122,6 +123,36 @@ class FakeApiService with FakeSocialApi implements ApiService {
   @override
   Future<void> deleteAccount() async {
     deleted = true;
+  }
+
+  /// GET /strava and the other Strava calls.
+  StravaStatus stravaState = const StravaStatus();
+  ApiException? stravaError;
+  String stravaUrl = 'https://www.strava.com/oauth/mobile/authorize?state=s';
+  int stravaConnectCalls = 0;
+  int stravaRemovedRuns = 0;
+
+  @override
+  Future<StravaStatus> stravaStatus() async {
+    final e = stravaError;
+    if (e != null) throw e;
+    return stravaState;
+  }
+
+  @override
+  Future<String> stravaConnectUrl() async {
+    final e = stravaError;
+    if (e != null) throw e;
+    stravaConnectCalls++;
+    return stravaUrl;
+  }
+
+  @override
+  Future<int> stravaDisconnect() async {
+    final e = stravaError;
+    if (e != null) throw e;
+    stravaState = StravaStatus(available: stravaState.available);
+    return stravaRemovedRuns;
   }
 
   @override

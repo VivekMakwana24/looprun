@@ -138,7 +138,7 @@ class _RunDetailScreenState extends ConsumerState<RunDetailScreen> {
       if (state.route.isNotEmpty) ...[
         const SizedBox(height: 12),
         RouteSketch(points: state.route),
-      ] else if (card != null && !card.routeShared && card.isAccepted) ...[
+      ] else if (card != null && !card.routeShared && !card.isFromStrava && card.isAccepted) ...[
         const SizedBox(height: 10),
         Row(
           key: const Key('detail_route_hidden'),

@@ -302,13 +302,15 @@ class _VisibilityChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final c = context.lr;
+    // A run from Strava is always private to its owner (Strava's rules), so its chip says where it came from.
     final (label, icon) = switch (card.visibility) {
+      _ when card.isFromStrava => ('STRAVA', Icons.lock_outline),
       RunVisibility.private => ('ONLY YOU', Icons.lock_outline),
       RunVisibility.public => ('EVERYONE', Icons.public),
       _ => ('FOLLOWERS', Icons.group_outlined),
     };
     return Semantics(
-      label: 'Visible to ${label.toLowerCase()}',
+      label: card.isFromStrava ? 'From Strava, visible to you only' : 'Visible to ${label.toLowerCase()}',
       excludeSemantics: true,
       child: Container(
         key: const Key('run_card_visibility'),

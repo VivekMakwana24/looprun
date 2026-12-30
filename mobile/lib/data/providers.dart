@@ -20,6 +20,7 @@ import 'repositories/notification_repository.dart';
 import 'repositories/profile_repository.dart';
 import 'repositories/report_repository.dart';
 import 'repositories/run_repository.dart';
+import 'repositories/strava_repository.dart';
 import 'repositories/theme_repository.dart';
 import 'repositories/user_repository.dart';
 import 'services/api_service.dart';
@@ -193,6 +194,9 @@ final notificationRepositoryProvider = Provider<NotificationRepository>(
 
 final reportRepositoryProvider =
     Provider<ReportRepository>((ref) => ReportRepository(api: ref.watch(apiServiceProvider)));
+
+final stravaRepositoryProvider = Provider<StravaRepository>(
+    (ref) => StravaRepository(api: ref.watch(apiServiceProvider), links: ref.watch(linkServiceProvider)));
 
 final themeRepositoryProvider = Provider<ThemeRepository>((ref) {
   return ThemeRepository(prefs: ref.watch(preferencesProvider));

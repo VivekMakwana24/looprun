@@ -35,6 +35,15 @@ abstract class ApiService implements RunsApi, SocialApi {
 
   /// kind is run, cell, user, comment or run_card (Phase 1a); reason is at most 500 characters.
   Future<void> report({required String kind, required String targetId, required String reason});
+
+  /// GET /strava: the caller's Strava connection (docs/STRAVA.md).
+  Future<StravaStatus> stravaStatus();
+
+  /// POST /strava/connect: a one-time Strava authorization link to open in the browser.
+  Future<String> stravaConnectUrl();
+
+  /// DELETE /strava: disconnects; the server removes the runs that came from Strava. Returns how many.
+  Future<int> stravaDisconnect();
 }
 
 class DioApiService implements ApiService {
@@ -175,6 +184,27 @@ class DioApiService implements ApiService {
   Future<void> report({required String kind, required String targetId, required String reason}) =>
       _guard(() async {
         await _dio.post('/reports', data: {'kind': kind, 'target_id': targetId, 'reason': reason});
+      });
+
+  @override
+  Future<StravaStatus> stravaStatus() => _guard(() async {
+        final res = await _dio.get('/strava');
+        return StravaStatus.fromJson(_map(res.data));
+      });
+
+  @override
+  Future<String> stravaConnectUrl() => _guard(() async {
+        final res = await _dio.post('/strava/connect');
+        final url = _map(res.data)['authorize_url'];
+        if (url is! String || !url.startsWith('https://')) throw const ApiException.malformed(unexpectedAnswerMessage);
+        return url;
+      });
+
+  @override
+  Future<int> stravaDisconnect() => _guard(() async {
+        final res = await _dio.delete('/strava');
+        final n = _map(res.data)['removed_runs'];
+        return n is num ? n.toInt() : 0;
       });
 
   // ------------------------------------------------------------------ Phase 1a: social + battles

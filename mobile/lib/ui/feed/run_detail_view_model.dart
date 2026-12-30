@@ -117,10 +117,11 @@ class RunDetailViewModel extends AutoDisposeFamilyNotifier<RunDetailState, RunDe
     await _loadRoute(gen);
   }
 
-  /// Only asked for when the card says the owner shares it; a 404 (sharing turned off since) shows nothing.
+  /// Only asked for when the card says the owner shares it, or for a run from Strava (only its owner ever gets
+  /// that card, and the server gives the owner its whole route); a 404 (sharing turned off since) shows nothing.
   Future<void> _loadRoute(int gen) async {
     final card = state.card;
-    if (card == null || !card.routeShared) {
+    if (card == null || !(card.routeShared || card.isFromStrava)) {
       if (state.route.isNotEmpty) state = state.copyWith(route: const []);
       return;
     }
@@ -175,6 +176,7 @@ class RunDetailViewModel extends AutoDisposeFamilyNotifier<RunDetailState, RunDe
         shape: fresh.shape,
         visibility: fresh.visibility,
         routeShared: fresh.routeShared,
+        source: fresh.source,
       );
 
   /// Opened from a notification: the numbers come from the caller's history (no error is shown when not found).

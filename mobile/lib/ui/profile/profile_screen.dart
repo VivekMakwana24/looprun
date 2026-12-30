@@ -14,6 +14,7 @@ import '../core/widgets.dart';
 import '../leaderboard/leaderboard_view_model.dart';
 import 'profile_view_model.dart';
 import 'rename_dialog.dart';
+import 'strava_view_model.dart';
 
 /// Lane 3: YOU. Numbers, theme, home zones, rest days and the account.
 class ProfileScreen extends ConsumerWidget {
@@ -262,6 +263,7 @@ class ProfileScreen extends ConsumerWidget {
               ],
             ),
           ),
+          const _StravaSection(),
           const SizedBox(height: 20),
           Text('THEME', style: h2),
           const SizedBox(height: 10),
@@ -585,6 +587,117 @@ class _ThemePicker extends ConsumerWidget {
             }),
           ),
         ],
+      ],
+    );
+  }
+}
+
+
+/// Strava sync: shown only when the server has a Strava app set up (or the account is connected).
+class _StravaSection extends ConsumerStatefulWidget {
+  const _StravaSection();
+
+  @override
+  ConsumerState<_StravaSection> createState() => _StravaSectionState();
+}
+
+class _StravaSectionState extends ConsumerState<_StravaSection> {
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    // Back from Strava's page: read the connection again.
+    _life = AppLifecycleListener(onResume: () => ref.read(stravaViewModelProvider.notifier).onResume());
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    super.dispose();
+  }
+
+  Future<void> _disconnect() async {
+    final ok = await askConfirm(
+      context,
+      title: 'Disconnect Strava?',
+      text: 'New Strava runs stop coming in, and the runs that came from Strava are removed. Cells you won stay.',
+      confirmLabel: 'Disconnect',
+      confirmKey: const Key('confirm_strava_disconnect'),
+      danger: true,
+    );
+    if (ok && mounted) await ref.read(stravaViewModelProvider.notifier).disconnect();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    ref.listen<StravaState>(stravaViewModelProvider, (previous, next) {
+      final text = next.message;
+      if (text != null && next.messageSeq != previous?.messageSeq) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+      }
+    });
+    final c = context.lr;
+    final s = ref.watch(stravaViewModelProvider);
+    final vm = ref.read(stravaViewModelProvider.notifier);
+    final status = s.status;
+    if (status == null || !(status.available || status.connected)) return const SizedBox.shrink();
+    final p = LrText.body(14, color: c.text2, height: 1.4);
+    final String line;
+    if (!status.connected) {
+      line = 'Runs you save on Strava come into LoopRun by themselves, with their route. Only you see them.';
+    } else if (status.needsReconnect) {
+      line = 'Strava stopped accepting LoopRun. Connect again so new runs keep coming in.';
+    } else {
+      final last = status.lastImportAt;
+      final n = status.importedRuns;
+      final runs = n == 0 ? 'No runs from Strava yet.' : '$n ${n == 1 ? 'run' : 'runs'} from Strava, private to you.';
+      line = last == null || n == 0
+          ? runs
+          : '$runs The last came in ${formatAgo(DateTime.fromMillisecondsSinceEpoch(last))}.';
+    }
+    final connectLabel = status.connected ? 'Connect again' : 'Connect Strava';
+    return Column(
+      key: const Key('strava_section'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const SizedBox(height: 20),
+        Text('STRAVA', style: LrText.label(14, color: c.muted)),
+        const SizedBox(height: 4),
+        Text(
+          status.connected && status.athleteName != null ? 'Connected as ${status.athleteName}' : 'Not connected.',
+          key: const Key('strava_state'),
+          style: LrText.body(14, weight: FontWeight.w600, color: c.text),
+        ),
+        const SizedBox(height: 2),
+        Text(line, style: p),
+        if (status.connected && !status.claimsTerritory) ...[
+          const SizedBox(height: 2),
+          Text('Runs from Strava do not claim cells on the shared map.', style: p),
+        ],
+        const SizedBox(height: 10),
+        Container(
+          decoration: BoxDecoration(border: Border(top: BorderSide(color: c.line))),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (!status.connected || status.needsReconnect)
+                _ListRow(
+                  key: const Key('strava_connect_row'),
+                  chevron: true,
+                  label: s.busy ? 'Opening Strava...' : connectLabel,
+                  onTap: s.busy ? null : vm.connect,
+                ),
+              if (status.connected)
+                _ListRow(
+                  key: const Key('strava_disconnect_row'),
+                  chevron: false,
+                  label: 'Disconnect Strava',
+                  onTap: s.busy ? null : _disconnect,
+                ),
+            ],
+          ),
+        ),
       ],
     );
   }
