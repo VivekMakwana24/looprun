@@ -363,6 +363,11 @@ async def update_run(
         if text and not profanity.is_allowed(text, s.profanity_list_path):
             raise social.err(422, "text_rejected", f"This {field} cannot be used")
         sets[field] = text
+    if run.get("source") == "strava" and (
+        (body.visibility is not None and body.visibility != "private") or body.route_shared
+    ):
+        # Strava's API agreement: a user's Strava data is shown to that user only (docs/STRAVA.md)
+        raise social.err(422, "strava_private", "Runs from Strava stay private to you")
     if body.visibility is not None:
         if runview.visibility_of(run) == "private" and body.visibility != "private":
             sets["visible_from"] = res.clock()  # the publish delay starts again: no surprise reveal of an old run
@@ -383,6 +388,12 @@ async def run_route(
     delay) whose owner turned route sharing on. Simplified to 25 m, first and last 200 m cut, nothing inside the
     owner's home zones, for the owner too (it is what others see). Not shared, or no route kept: the same 404."""
     me = user["_id"]
+    own = await res.db.runs.find_one({"_id": str(run_id), "user_id": me, "source": "strava"})
+    if own is not None:
+        # The owner's own Strava run: the whole route, on any verdict (it is never shown to anybody else).
+        if not own.get("route"):
+            raise social.not_found()
+        return RouteOut(points=own["route"])
     run = await social.visible_run(res, me, str(run_id))
     if not run.get("route_shared") or not run.get("route"):
         raise social.not_found()

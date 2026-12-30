@@ -102,6 +102,41 @@ class Settings(BaseSettings):
     freeze_quota_days: int = Field(30, ge=1)  # at most this many frozen days ...
     freeze_window_days: int = Field(90, ge=1)  # ... in any rolling window of this many days
 
+    # --- Strava sync (app/strava*.py, docs/STRAVA.md) ---
+    # The feature is on only when the client id and secret are set. Secrets come from the environment, never git.
+    strava_client_id: str = Field("", validation_alias=AliasChoices("LOOPRUN_STRAVA_CLIENT_ID", "STRAVA_CLIENT_ID"))
+    strava_client_secret: str = Field(
+        "", validation_alias=AliasChoices("LOOPRUN_STRAVA_CLIENT_SECRET", "STRAVA_CLIENT_SECRET")
+    )
+    # Echoed by Strava when it checks the webhook. Empty: derived from the JWT secret (stable, never sent anywhere
+    # but Strava's push-subscription call), so nobody has to make up another secret.
+    strava_verify_token: str = Field("", validation_alias=AliasChoices("LOOPRUN_STRAVA_VERIFY_TOKEN"))
+    # Events naming another subscription are ignored when this is set (0: accept any).
+    strava_subscription_id: int = Field(0, ge=0, validation_alias=AliasChoices("LOOPRUN_STRAVA_SUBSCRIPTION_ID"))
+    # Public https base of this server, for the OAuth redirect and the webhook. Empty: https://$LOOPRUN_DOMAIN.
+    public_url: str = Field("", validation_alias=AliasChoices("LOOPRUN_PUBLIC_URL"))
+    domain: str = Field("", validation_alias=AliasChoices("LOOPRUN_DOMAIN"))
+    # Strava's API agreement lets an app show a user's Strava data only to that user. Imported runs are always
+    # private to their owner (no feed card, no shared route). This switch decides whether they also claim cells
+    # on the shared map, which other people see. false: the run and its route are kept for the owner only.
+    strava_claims: bool = Field(True, validation_alias=AliasChoices("LOOPRUN_STRAVA_CLAIMS"))
+    strava_backfill_days: int = Field(14, ge=0, le=90)  # on connect, runs of the last N days are imported
+    strava_backfill_max: int = Field(30, ge=0, le=200)  # ... at most this many
+    strava_api_url: str = "https://www.strava.com/api/v3"
+    strava_oauth_url: str = "https://www.strava.com/oauth"
+    strava_state_ttl_seconds: int = Field(900, ge=60)  # how long a "Connect Strava" link stays usable
+    strava_http_timeout_seconds: float = Field(15.0, gt=0)
+
+    @property
+    def strava_enabled(self) -> bool:
+        return bool(self.strava_client_id and self.strava_client_secret and self.base_url)
+
+    @property
+    def base_url(self) -> str:
+        if self.public_url:
+            return self.public_url.rstrip("/")
+        return f"https://{self.domain}" if self.domain else ""
+
     # --- websocket ---
     ws_recheck_seconds: float = Field(30.0, gt=0)  # re-check that the user still exists
     ws_max_sockets_per_user: int = Field(5, ge=1)

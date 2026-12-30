@@ -8,6 +8,7 @@ on:
   push:
     branches:
       - claude/project-thread-evfiv3
+      - claude/project-thread-64ev2v  # Strava sync
     paths:
       - deploy/DEPLOY_REQUEST
 
@@ -89,6 +90,30 @@ jobs:
           sudo docker compose -f docker-compose.prod.yml ps
           sudo docker image prune -f
           free -m
+          REMOTE
+      - name: Strava settings and push subscription (only when the STRAVA_* secrets are set)
+        env:
+          STRAVA_CLIENT_ID: ${{ secrets.STRAVA_CLIENT_ID }}
+          STRAVA_CLIENT_SECRET: ${{ secrets.STRAVA_CLIENT_SECRET }}
+        run: |
+          if [ -z "$STRAVA_CLIENT_ID" ] || [ -z "$STRAVA_CLIENT_SECRET" ]; then
+            echo "::notice::STRAVA_CLIENT_ID / STRAVA_CLIENT_SECRET not set in the aws environment: Strava sync stays off"
+            exit 0
+          fi
+          SSH="ssh -i $HOME/.ssh/deploy_key -o CertificateFile=$HOME/.ssh/deploy_key-cert.pub -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes"
+          # The secret travels on stdin only (never as an argument or in a log line).
+          printf 'LOOPRUN_STRAVA_CLIENT_ID=%s\nLOOPRUN_STRAVA_CLIENT_SECRET=%s\n' "$STRAVA_CLIENT_ID" "$STRAVA_CLIENT_SECRET" \
+            | $SSH "$SSH_TARGET" sudo bash /opt/looprun/deploy/set-strava-env.sh
+          $SSH "$SSH_TARGET" bash -s <<'REMOTE'
+          set -euo pipefail
+          cd /opt/looprun
+          sudo docker compose -f docker-compose.prod.yml up -d api worker
+          for i in $(seq 1 30); do
+            sudo docker compose -f docker-compose.prod.yml exec -T api python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')" 2>/dev/null && break
+            sleep 3
+          done
+          # Strava allows one push subscription per app; this creates it once and is a no-op afterwards.
+          sudo docker compose -f docker-compose.prod.yml exec -T api python -m app.strava_admin ensure-subscription
           REMOTE
       - name: Health and smoke checks
         run: |

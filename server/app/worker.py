@@ -131,3 +131,59 @@ def sweep_stuck_deletions_task() -> int:
     settings.stuck_deletion_seconds (the privacy policy promises deletion even if the app is gone)."""
     setup_logging(_current_settings().log_level)
     return run_sync(_sweep_deletions())
+
+
+# ------------------------------------------------------------------ Strava sync (docs/STRAVA.md)
+def _strava_retryable() -> tuple[type[BaseException], ...]:
+    from .strava_client import StravaRetryable  # noqa: PLC0415
+
+    return (*RETRYABLE, StravaRetryable)
+
+
+async def _strava(kind: str, payload: dict) -> str:
+    from . import strava_sync  # noqa: PLC0415
+    from .strava_client import StravaUnauthorized, strava_client  # noqa: PLC0415
+
+    settings = _current_settings()
+    res = make_resources(settings)
+    try:
+        client = strava_client(settings)
+        try:
+            if kind == "event":
+                return await strava_sync.handle_event(res, client, payload)
+            return str(await strava_sync.backfill(res, client, payload["user_id"]))
+        except StravaUnauthorized:
+            log.warning("strava_unauthorized")  # the connection is marked `reconnect`; the app asks to reconnect
+            return "unauthorized"
+    finally:
+        await res.close()
+
+
+@celery_app.task(
+    name="looprun.strava_event",
+    bind=True,
+    autoretry_for=_strava_retryable(),
+    retry_backoff=30,
+    retry_backoff_max=900,  # Strava's rate limits are counted in 15-minute windows
+    retry_jitter=True,
+    max_retries=8,
+)
+def strava_event(self: Any, event: dict) -> str:
+    """One Strava webhook event (ids only); fetches the activity and imports, renames or removes the run."""
+    setup_logging(_current_settings().log_level)
+    return run_sync(_strava("event", event))
+
+
+@celery_app.task(
+    name="looprun.strava_backfill",
+    bind=True,
+    autoretry_for=_strava_retryable(),
+    retry_backoff=30,
+    retry_backoff_max=900,
+    retry_jitter=True,
+    max_retries=8,
+)
+def strava_backfill(self: Any, user_id: str) -> str:
+    """Right after connecting: import the runs of the last few days."""
+    setup_logging(_current_settings().log_level)
+    return run_sync(_strava("backfill", {"user_id": user_id}))

@@ -583,7 +583,9 @@ def test_generated_openapi_documents_the_same_status_codes_as_the_contract(clien
             codes_g = set(gen["/v1" + p.replace("{id}", "{run_id}")][method]["responses"])
             assert codes_c == codes_g, (method, p, sorted(codes_c ^ codes_g))
             checked += 1
-    assert checked == 9  # the 10th (POST /reports) changed in Phase 1a and is checked by test_phase1a_contract.py
+    # 9 original operations + 3 Strava ones (GET and DELETE /strava, POST /strava/connect); the 10th original
+    # (POST /reports) changed in Phase 1a and is checked by test_phase1a_contract.py
+    assert checked == 12
 
 
 def test_live_contract_documents_403_4401_4429_and_the_socket_cap():

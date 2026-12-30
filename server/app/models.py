@@ -216,6 +216,9 @@ class RunCard(BaseModel):
     shape: list[list[int]] = []
     visibility: Literal["private", "followers", "public"] = "followers"
     route_shared: bool = False
+    # Where the run came from: recorded in the app, or imported from Strava (docs/STRAVA.md). Strava runs are always
+    # private to their owner, and the owner gets their whole route from GET /runs/{id}/route.
+    source: Literal["app", "strava"] = "app"
 
 
 class RunUpdate(BaseModel):

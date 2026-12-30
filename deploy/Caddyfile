@@ -41,6 +41,10 @@
 			fields {
 				request>uri query {
 					replace token REDACTED
+					# Strava's OAuth return (/v1/strava/callback) and webhook check carry one-time values
+					replace code REDACTED
+					replace state REDACTED
+					replace hub.verify_token REDACTED
 				}
 				request>headers>Authorization replace REDACTED
 			}

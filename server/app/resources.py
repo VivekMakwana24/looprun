@@ -113,3 +113,7 @@ async def ensure_indexes(db: Any) -> None:
         partialFilterExpression={"kind": {"$in": ["user", "comment", "run_card"]}},
     )
     await db.moderation_log.create_index("expire_at", expireAfterSeconds=0)
+    # Strava sync: one Strava athlete per account; imported activities by Strava id (docs/STRAVA.md)
+    await db.strava_connections.create_index("athlete_id", unique=True)
+    await db.strava_activities.create_index("user_id")
+    await db.runs.create_index([("user_id", 1), ("started_at", 1)])

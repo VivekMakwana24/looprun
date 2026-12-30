@@ -133,6 +133,7 @@ async def build_cards(res: Resources, viewer: str, runs: list[dict]) -> list[dic
                 "shape": runview.shape_of(shape_cells),
                 "visibility": runview.visibility_of(run),
                 "route_shared": bool(run.get("route_shared")) and accepted and bool(run.get("route")),
+                "source": "strava" if run.get("source") == "strava" else "app",
             }
         )
     return cards

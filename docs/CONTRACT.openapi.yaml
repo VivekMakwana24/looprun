@@ -300,6 +300,65 @@ paths:
         "403": {description: The account is being deleted; every route except DELETE /me refuses it}
         "422": {description: "Length, characters, or profanity (code name_rejected)"}
         "429": {description: Rate limited}
+  /strava:
+    get:
+      summary: The caller's Strava connection (docs/STRAVA.md)
+      description: >
+        available is false when the server has no Strava app set up (the app then hides the Connect button).
+        claims_territory says whether imported runs claim cells on the shared map (server switch LOOPRUN_STRAVA_CLAIMS).
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  available: {type: boolean}
+                  connected: {type: boolean}
+                  athlete_name: {type: string, nullable: true}
+                  connected_at: {type: integer, nullable: true}
+                  last_import_at: {type: integer, nullable: true}
+                  imported_runs: {type: integer}
+                  needs_reconnect: {type: boolean, description: "Strava no longer accepts the stored token"}
+                  claims_territory: {type: boolean}
+        "401": {description: Missing, invalid or expired token}
+        "403": {description: The account is being deleted; every route except DELETE /me refuses it}
+    delete:
+      summary: Disconnect Strava
+      description: >
+        Revokes LoopRun's access at Strava and deletes the runs imported from Strava (their routes too). Cells
+        already won stay and fade as usual.
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  connected: {type: boolean}
+                  removed_runs: {type: integer}
+        "401": {description: Missing, invalid or expired token}
+        "403": {description: The account is being deleted; every route except DELETE /me refuses it}
+  /strava/connect:
+    post:
+      summary: A one-time Strava authorization link for the caller
+      description: >
+        The app opens authorize_url in the browser (or the Strava app). Strava sends the browser back to
+        GET /v1/strava/callback (an HTML page, not part of this contract), which stores the tokens and imports the
+        runs of the last 14 days. New Strava runs then arrive through the webhook (POST /v1/strava/webhook).
+      responses:
+        "200":
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  authorize_url: {type: string}
+                  expires_in: {type: integer, description: Seconds the link stays usable}
+        "401": {description: Missing, invalid or expired token}
+        "403": {description: The account is being deleted; every route except DELETE /me refuses it}
+        "429": {description: Too many connect attempts; see Retry-After}
+        "503": {description: Strava sync is not set up on this server}
   /reports:
     post:
       summary: Report a run, a cell, a user, a comment or a run card
@@ -854,6 +913,7 @@ components:
           items: {type: array, items: {type: integer}, minItems: 2, maxItems: 2}
         visibility: {type: string, enum: [private, followers, public], description: "followers (default): the feed of followers; public: also the Discover wall of everybody; private: the owner only"}
         route_shared: {type: boolean, description: "true when GET /runs/{id}/route answers"}
+        source: {type: string, enum: [app, strava], description: "strava: imported from Strava; always private, and GET /runs/{id}/route gives its owner the whole route"}
     RunUpdate:
       type: object
       properties:

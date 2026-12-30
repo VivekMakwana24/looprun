@@ -86,11 +86,15 @@ async def _process(res: Resources, run: dict) -> None:
     if fx is None:
         raise ValueError("run has no stored fixes")
     processed = eng.process_run(fx["fixes"])
-    route = runview.route_from_fixes(fx["fixes"]) if processed.status == "accepted" else None
+    # A run from Strava keeps its route whatever the verdict: its owner sees it on their own run (docs/STRAVA.md).
+    keep_route = processed.status == "accepted" or run.get("source") == "strava"
+    route = runview.route_from_fixes(fx["fixes"]) if keep_route else None
 
     claimed = taken = 0
     changes: list[dict] = []
     credit = eng.effort_credit(processed.moving_seconds, len(processed.cells)) if processed.cells else 0.0
+    if run.get("no_claims"):  # an imported Strava run while LOOPRUN_STRAVA_CLAIMS is off: owner-only, no cells
+        credit = 0.0
     if processed.cells and credit > 0:  # zero credit would only refresh the grace period for free
         # the run is finished (and its plan deleted) inside the lock, so a second worker holding the same run
         # can never plan it again after the first one is done
@@ -140,8 +144,9 @@ async def _finish(
     }
     if status == "accepted" and claimed_cells is not None:
         update["claimed_cells"] = claimed_cells  # only accepted runs; never sent to clients (feed card rules)
-    if status == "accepted" and route is not None:
-        # design v2 (WP4): kept only so the owner can choose to share it; served trimmed and only when shared
+    if route is not None:
+        # design v2 (WP4): kept only so the owner can choose to share it; served trimmed and only when shared.
+        # _process passes a route only for accepted runs, and for Strava runs (shown to their owner only).
         update["route"] = route
     await db.runs.update_one({"_id": run_id}, {"$set": update})
     if status == "accepted":
@@ -380,6 +385,8 @@ async def delete_account(res: Resources, user_id: str) -> None:
     await scrub_claim_plans(db, user_id)  # plans of OTHER users' in-flight runs may still name this user
     await db.runs.delete_many({"user_id": user_id})
     await db.reports.delete_many({"reporter_id": user_id})
+    await db.strava_activities.delete_many({"user_id": user_id})
+    await db.strava_connections.delete_one({"_id": user_id})  # the tokens go; Strava access ends with the account
     await delete_social_data(db, user_id)
     await db.users.delete_one({"_id": user_id})
     # Repeat-safe sweep: a follow, kudos or comment that raced with the steps above (it passed its own visibility
