@@ -86,7 +86,7 @@ jobs:
           sudo git checkout --detach "$1"
           echo "Now at: $(sudo git rev-parse HEAD)"
           sudo docker compose -f docker-compose.prod.yml up -d --build --remove-orphans
-          sudo docker compose -f docker-compose.prod.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile || true
+          sudo docker compose -f docker-compose.prod.yml exec -T caddy caddy reload --config /etc/caddy/Caddyfile </dev/null || true
           sudo docker compose -f docker-compose.prod.yml ps
           sudo docker image prune -f
           free -m
@@ -109,14 +109,20 @@ jobs:
           cd /opt/looprun
           sudo docker compose -f docker-compose.prod.yml up -d api worker
           for i in $(seq 1 30); do
-            sudo docker compose -f docker-compose.prod.yml exec -T api python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')" 2>/dev/null && break
+            sudo docker compose -f docker-compose.prod.yml exec -T api python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/healthz')" </dev/null 2>/dev/null && break
             sleep 3
           done
           # Strava allows one push subscription per app; this creates it once and is a no-op afterwards.
-          sudo docker compose -f docker-compose.prod.yml exec -T api python -m app.strava_admin ensure-subscription
+          # </dev/null: `docker compose exec` reads stdin, which here is this very script.
+          sudo docker compose -f docker-compose.prod.yml exec -T api python -m app.strava_admin ensure-subscription </dev/null
+          sudo docker compose -f docker-compose.prod.yml exec -T api python -m app.strava_admin show </dev/null
           REMOTE
       - name: Health and smoke checks
         run: |
           curl -fsS --retry 24 --retry-delay 5 --retry-all-errors --max-time 10 "$BASE_URL/healthz"
           echo
           python3 deploy/smoke.py "$BASE_URL" --site
+          # Strava webhook route is up: a wrong verify token must get 403 (the right one is only Strava's).
+          code=$(curl -s -o /dev/null -w '%{http_code}' "$BASE_URL/v1/strava/webhook?hub.mode=subscribe&hub.challenge=x&hub.verify_token=wrong")
+          echo "Strava webhook check (wrong token): HTTP $code"
+          [ "$code" = "403" ]
